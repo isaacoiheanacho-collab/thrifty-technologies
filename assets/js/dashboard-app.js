@@ -93,6 +93,7 @@
       }));
     }
     if(view==='payouts'){
+      if(!state.tenants.length)state.tenants=await api('/api/branch-admin/operations/tenants?branchId='+state.branch.id+'&limit=100');
       state.payouts=await api('/api/branch-admin/operations/payouts?branchId='+state.branch.id+'&limit=100');
       $('payout-table').innerHTML=table(['Recipient','Position','Gross','TVC','Fee','Net','Status','Actions','Receipt'],state.payouts.map(p=>{
         let actions='';
