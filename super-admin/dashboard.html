@@ -1793,15 +1793,12 @@
           let actionHtml = '';
           let stateBadgeHtml = '';
 
-          if (f.state === 'RECEIPT_UPLOADED') {
-            actionHtml = `<button class="btn btn--success btn--sm" data-approve-fee="${f.id}">Confirm Fee</button>`;
-            stateBadgeHtml = `<span class="badge badge--warning">Pending Review</span>`;
-          } else if (f.state === 'CONFIRMED') {
-            actionHtml = `<span class="badge badge--success">Confirmed</span>`;
+          if (f.state === 'CONFIRMED') {
+            actionHtml = `<span class="badge badge--success">Automatically withheld</span>`;
             stateBadgeHtml = `<span class="badge badge--success">Confirmed</span>`;
           } else if (f.state === 'PENDING') {
-            actionHtml = `<span style="color: var(--muted); font-size: 12px;">Awaiting Payment</span>`;
-            stateBadgeHtml = `<span class="badge badge--neutral">Unpaid</span>`;
+            actionHtml = `<span style="color: var(--muted); font-size: 12px;">Withheld when payout is completed</span>`;
+            stateBadgeHtml = `<span class="badge badge--neutral">Awaiting payout</span>`;
           } else {
             actionHtml = `<span style="color: var(--muted); font-size: 12px;">—</span>`;
             stateBadgeHtml = `<span class="badge badge--neutral">${escapeHtml(f.state || 'Unknown')}</span>`;
@@ -1827,9 +1824,6 @@
           '</tr>';
         }).join('');
 
-        tbody.querySelectorAll('[data-approve-fee]').forEach(function (b) {
-          b.addEventListener('click', function () { approveFee(b.dataset.approveFee); });
-        });
       } catch (err) {
         if (err && err.code === 'NETWORK_ERROR') showNetworkBanner();
         tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--error);">' + escapeHtml(err && err.message ? err.message : 'Error') + '</td></tr>';
