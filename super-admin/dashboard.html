@@ -753,7 +753,7 @@
         <div class="page-header">
           <div>
             <h1>Fee Approvals</h1>
-            <p>Review platform fee receipts uploaded by Branch Admins.</p>
+            <p>Review platform maintenance fees automatically withheld from completed payouts.</p>
           </div>
           <div class="row" style="gap: 12px; flex-wrap: wrap;">
             <select class="form-input" id="fee-status-filter" style="width: 150px; padding: 8px 12px;">
@@ -853,15 +853,15 @@
         <div class="page-header">
           <div>
             <h1>Platform Settings</h1>
-            <p>Manage the platform's maintenance account.</p>
+            <p>Manage the platform maintenance fee policy.</p>
           </div>
         </div>
 
         <form id="maintenance-account-form">
           <div class="card" style="max-width: 600px;">
-            <div class="card__title">Platform Maintenance Account</div>
+            <div class="card__title">Legacy Maintenance Account</div>
             <p style="color: var(--muted); font-size: 13px; margin-bottom: 16px;">
-              This is the account where Branch Admins will send the 1.5% platform fees. 
+              Separate platform fee transfers are no longer used. Fees are withheld automatically from each payout; configure the percentage in the policy panel below. 
             </p>
             
             <div class="form-row">
@@ -1838,7 +1838,7 @@
     }
 
     async function approveFee(feeIntentId) {
-      if (!confirm('Confirm this platform fee has been received in the Thrifty Technologies account?')) return;
+      if (!confirm('Platform fees are withheld automatically from payouts. This legacy action is no longer available.')) return;
       try {
         await api('/api/super-admin/payouts/fees/' + feeIntentId + '/confirm', {
           method: 'POST',
