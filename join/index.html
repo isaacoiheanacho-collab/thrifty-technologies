@@ -972,7 +972,7 @@
           const token = window.ROSCA_API.getAccessToken();
           const payload = JSON.parse(atob(token.split('.')[1]));
 
-          if (payload.role === 'BRANCH_ADMIN' && payload.branchId) {
+          if (payload.role === 'BRANCH_ADMIN') {
             const mine = await api('/api/branches/mine');
             if ((mine || []).some(b => b.slug === branchSlug)) {
               isOwnAdmin = true;
