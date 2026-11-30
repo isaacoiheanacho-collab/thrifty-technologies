@@ -608,7 +608,7 @@
 
           <div class="panel" style="margin-bottom: 0;">
             <div class="panel-head">
-              <h2>Fee Live Approvals</h2>
+              <h2>Platform Fee Activity</h2>
               <a href="#" class="btn btn--ghost btn--sm" data-nav="payout-approvals" style="padding: 4px 8px; font-size: 12px; border: none;">View All →</a>
             </div>
             <div class="table-wrap" style="border: none; border-radius: 0; box-shadow: none;">
@@ -1371,7 +1371,7 @@
           const tbFees = document.getElementById('dash-pending-fees-body');
           
           if (pendingFees.length === 0) {
-            tbFees.innerHTML = '<tr><td colspan="2" style="text-align: center; padding: 20px; color: var(--muted);">No pending fees to approve.</td></tr>';
+            tbFees.innerHTML = '<tr><td colspan="2" style="text-align: center; padding: 20px; color: var(--muted);">No pending fee accruals.</td></tr>';
           } else {
             tbFees.innerHTML = pendingFees.map(f => `
               <tr>
@@ -1380,14 +1380,11 @@
                   <span style="font-size:11px; color:var(--muted);">£${f.amountGbp} · ${escapeHtml(f.reference || '—')}</span>
                 </td>
                 <td style="text-align: right;">
-                  <button class="btn btn--success btn--sm" data-approve-fee="${f.id}">Confirm</button>
+                  <span class="badge badge--neutral">Withheld on payout</span>
                 </td>
               </tr>
             `).join('');
-            
-            tbFees.querySelectorAll('[data-approve-fee]').forEach(b => {
-              b.addEventListener('click', () => approveFee(b.dataset.approveFee));
-            });
+
           }
         } catch (feesErr) {
           if (feesErr && feesErr.code === 'NETWORK_ERROR') showNetworkBanner();
