@@ -29,6 +29,8 @@
     const name=$('account-name'); if(name) name.textContent=state.user.fullName||state.user.phone;
     if($('profile-name'))$('profile-name').value=state.user.fullName||'';
     if($('profile-email'))$('profile-email').value=state.user.email||'';
+    if($('profile-name'))$('profile-name').value=state.user.fullName||'';
+    if($('profile-email'))$('profile-email').value=state.user.email||'';
     document.querySelectorAll('[data-logout]').forEach(b=>b.addEventListener('click',logout));
     document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
     const refresh=$('refresh'); if(refresh) refresh.addEventListener('click',()=>showView(currentView()));
@@ -101,6 +103,15 @@
       $('receipt-record').innerHTML='<option value="">Select paid payout</option>'+state.payouts.filter(p=>p.payout_id).map(p=>'<option value="payout:'+esc(p.payout_id)+'">Position '+p.collection_position+' · '+money(p.net_payout_pence)+'</option>').join('');
       $('payout-tenant').innerHTML=state.tenants.map(t=>'<option value="'+esc(t.id)+'">#'+t.tenant_sequence+' · '+esc(t.configuration_name)+'</option>').join('');
     }
+    if(view==='branch-settings'){
+      const pair=await Promise.all([api('/api/branches/'+state.branch.id+'/settings'),api('/api/branches/'+state.branch.id+'/admins')]);
+      const settings=pair[0],admins=pair[1];
+      $('branch-setting-name').value=settings.name;
+      $('branch-setting-email').value=settings.contact_email||'';
+      $('branch-setting-phone').value=settings.contact_phone||'';
+      $('branch-setting-description').value=settings.description||'';
+      $('branch-admins').innerHTML=table(['Administrator','Phone','Email','Status','Access'],admins.map(a=>row([esc(a.full_name),esc(a.phone_e164),esc(a.email||'—'),status(a.status),a.id===state.user.id?'Current account':'<button class="small" data-admin-user="'+esc(a.id)+'" data-admin-status="'+(a.status==='active'?'inactive':'active')+'">'+(a.status==='active'?'Deactivate':'Reactivate')+'</button>'])));
+    }
     if(view==='configurations'){
       state.configs=await api('/api/circle-configurations/branch/'+state.branch.id);
       $('configuration-table').innerHTML=table(['Name','Contribution','Frequency','Capacity','Maintenance fee','Public join'],state.configs.map(c=>row([
@@ -109,6 +120,7 @@
     }
   }
   async function branchAction(e){
+    const a=e.target.closest('[data-admin-user]');if(a){await api('/api/branches/'+state.branch.id+'/admins/'+a.dataset.adminUser,{method:'PATCH',body:{status:a.dataset.adminStatus}});toast('Branch administrator access updated');return loadBranchView('branch-settings');}
     const k=e.target.closest('[data-kyc]');
     if(k){const decision=k.dataset.decision;await api('/api/tenants/'+k.dataset.kyc+'/members/'+k.dataset.member+'/verification',{method:'PATCH',body:{onboardingStatus:decision,verificationStatus:decision}});toast('Member verification updated');return loadBranchView('kyc');}
     const c=e.target.closest('[data-contrib]');
@@ -169,9 +181,12 @@
       const records=await api('/api/kyc/me');
       $('saver-kyc-history').innerHTML=table(['Circle','Provider','Reference','Status','Submitted'],records.map(k=>row([esc(k.tenant_sequence||k.tenant_id),esc(k.provider),esc(k.provider_reference),status(k.status),date(k.submitted_at)])));
     }
-    if(view==='contributions') $('saver-contributions').innerHTML=table(['Date','Circle','Period','Amount','Status','Reference'],state.contributions.map(c=>row([date(c.created_at),esc(c.tenant_id.slice(0,8)),c.period_number,money(c.amount_pence),status(c.status),esc(c.payment_reference||'—')])));
+    if(view==='contributions') {
+      $('saver-contributions').innerHTML=table(['Date','Circle','Period','Amount','Status','Reference','Receipt'],state.contributions.map(c=>row([date(c.created_at),esc(c.tenant_id.slice(0,8)),c.period_number,money(c.amount_pence),status(c.status),esc(c.payment_reference||'—'),'<button class="small" data-receipts="contribution" data-id="'+esc(c.id)+'">View receipt</button>'])));
+      $('receipt-record').innerHTML='<option value="">Select financial record</option>'+state.contributions.map(c=>'<option value="contribution:'+esc(c.id)+'">Contribution · '+date(c.created_at)+' · '+money(c.amount_pence)+'</option>').join('')+state.payouts.filter(p=>p.payout_id).map(p=>'<option value="payout:'+esc(p.payout_id)+'">Payout · position '+p.collection_position+' · '+money(p.net_payout_pence)+'</option>').join('');
+    }
     if(view==='ledger') $('saver-ledger').innerHTML=table(['Date','Type','Amount','Reference','Status'],state.ledger.map(x=>row([date(x.occurred_at),esc(x.transaction_type),money(x.amount_pence),esc(x.external_reference||x.reference_id||'—'),status(x.status)])));
-    if(view==='payouts') $('saver-payouts').innerHTML=table(['Date','Position','Gross','TVC','Fee','Net','Status'],state.payouts.map(x=>row([date(x.created_at),x.collection_position,money(x.gross_pool_pence),money(x.tvc_adjustment_pence),money(x.platform_fee_pence),money(x.net_payout_pence),status(x.status)])));
+    if(view==='payouts') $('saver-payouts').innerHTML=table(['Date','Position','Gross','TVC','Fee','Net','Status','Receipt'],state.payouts.map(x=>row([date(x.created_at),x.collection_position,money(x.gross_pool_pence),money(x.tvc_adjustment_pence),money(x.platform_fee_pence),money(x.net_payout_pence),status(x.status),x.payout_id?'<button class="small" data-receipts="payout" data-id="'+esc(x.payout_id)+'">View receipt</button>':'—'])));
   }
   $('saver-kyc-form')?.addEventListener('submit',async e=>{
     e.preventDefault();try{await api('/api/kyc',{method:'POST',body:{tenantId:$('kyc-tenant').value,provider:'manual',providerReference:$('kyc-reference').value.trim()}});toast('KYC submitted for review');$('kyc-reference').value='';await loadSaverView('kyc');}catch(x){toast(x.message,true);}
@@ -200,7 +215,7 @@
       ].join(''); if($('platform-metrics-analytics'))$('platform-metrics-analytics').innerHTML=$('platform-metrics').innerHTML;
       const tenantStatusMarkup=table(['Tenant status','Groups'],d.tenantsByStatus.map(x=>row([esc(x.status),x.count]))); $('tenant-statuses').innerHTML=tenantStatusMarkup; if($('tenant-statuses-analytics'))$('tenant-statuses-analytics').innerHTML=tenantStatusMarkup;
     }
-    if(view==='branches'){const d=await api('/api/super-admin/branches?limit=100');$('super-branches').innerHTML=table(['Branch','Slug','Status','Configurations','Groups','Registered members'],d.map(b=>row([esc(b.name),esc(b.slug),status(b.status),b.configuration_count,b.tenant_count,b.registered_members])));}
+    if(view==='branches'){const d=await api('/api/super-admin/branches?limit=100');$('super-branches').innerHTML=table(['Branch','Slug','Status','Configurations','Groups','Registered members','Decision'],d.map(b=>row([esc(b.name),esc(b.slug),status(b.status),b.configuration_count,b.tenant_count,b.registered_members,b.status==='pending'?'<button class="small" data-branch-status="active" data-branch="'+esc(b.id)+'">Approve</button> <button class="small danger" data-branch-status="rejected" data-branch="'+esc(b.id)+'">Reject</button>':b.status==='active'?'<button class="small danger" data-branch-status="suspended" data-branch="'+esc(b.id)+'">Suspend</button>':'<button class="small" data-branch-status="active" data-branch="'+esc(b.id)+'">Reactivate</button>']))));}
     if(view==='tenants'){const d=await api('/api/super-admin/tenants?limit=100');$('super-tenants').innerHTML=table(['Branch','Circle','Status','Members','Activated','Ends'],d.map(t=>row([esc(t.branch_name),esc(t.configuration_name)+' #'+t.tenant_sequence,status(t.status),t.occupied_positions+'/'+t.capacity,date(t.activated_at),date(t.schedule_end_at)])));}
     if(view==='maintenance'){
       const [p,h]=await Promise.all([api('/api/platform-settings/maintenance-fee'),api('/api/platform-settings/maintenance-fee/history')]);
@@ -209,6 +224,33 @@
       $('fee-history').innerHTML=table(['Previous','New','Reason','Changed'],h.map(x=>row([(x.previous_fee_bps/100).toFixed(2)+'%',(x.new_fee_bps/100).toFixed(2)+'%',esc(x.reason),date(x.changed_at)])));
     }
   }
+  $('add-branch-admin')?.addEventListener('submit',async e=>{
+    e.preventDefault();try{await api('/api/branches/'+state.branch.id+'/admins',{method:'POST',body:{phone:$('new-admin-phone').value.trim()}});toast('Branch administrator added');$('new-admin-phone').value='';await loadBranchView('branch-settings');}catch(x){toast(x.message,true);}
+  });
+  $('branch-settings-form')?.addEventListener('submit',async e=>{
+    e.preventDefault();try{await api('/api/branches/'+state.branch.id+'/settings',{method:'PATCH',body:{name:$('branch-setting-name').value.trim(),contactEmail:$('branch-setting-email').value.trim()||null,contactPhone:$('branch-setting-phone').value.trim()||null,description:$('branch-setting-description').value.trim()||null}});toast('Community settings saved');await initBranch();await loadBranchView('branch-settings');}catch(x){toast(x.message,true);}
+  });
+  $('profile-form')?.addEventListener('submit',async e=>{
+    e.preventDefault();try{state.user=await api('/api/users/me',{method:'PATCH',body:{fullName:$('profile-name').value.trim(),email:$('profile-email').value.trim()||null}});toast('Profile updated');if($('account-name'))$('account-name').textContent=state.user.fullName;}catch(x){toast(x.message,true);}
+  });
+  $('receipt-upload-form')?.addEventListener('submit',async e=>{
+    e.preventDefault();
+    const selected=$('receipt-record').value,file=$('receipt-file').files[0];
+    if(!selected||!file)return toast('Choose a financial record and receipt file',true);
+    const parts=selected.split(':');const form=new FormData();form.append('file',file);form.append(parts[0]==='contribution'?'contributionId':'payoutId',parts[1]);
+    try{await api('/api/receipts',{method:'POST',body:form});toast('Receipt uploaded securely');e.target.reset();}catch(x){toast(x.message,true);}
+  });
+  document.addEventListener('click',async e=>{
+    const b=e.target.closest('[data-receipts]');if(!b)return;
+    const popup=window.open('about:blank','_blank');if(popup)popup.opener=null;
+    try{const key=b.dataset.receipts==='contribution'?'contributionId':'payoutId';const list=await api('/api/receipts?'+key+'='+encodeURIComponent(b.dataset.id));if(!list.length){if(popup)popup.close();return toast('No receipt has been uploaded yet',true);}const result=await api('/api/receipts/'+list[0].id);if(popup)popup.location=result.downloadUrl;else toast('Allow pop-ups to view the receipt',true);}catch(x){if(popup)popup.close();toast(x.message,true);}
+  });
+  document.addEventListener('click',e=>{
+    if(role!=='SUPER_ADMIN')return;
+    const b=e.target.closest('[data-branch-status]');if(!b)return;
+    const reason=prompt('Record the reason for this branch decision:');if(!reason||reason.trim().length<5)return;
+    api('/api/super-admin/branches/'+b.dataset.branch+'/status',{method:'PATCH',body:{status:b.dataset.branchStatus,reason:reason.trim()}}).then(()=>{toast('Branch status updated');loadSuperView('branches');}).catch(x=>toast(x.message,true));
+  });
   $('fee-form')?.addEventListener('submit',async e=>{
     e.preventDefault();try{await api('/api/platform-settings/maintenance-fee',{method:'PATCH',body:{maintenanceFeeBps:Number($('fee-bps').value),reason:$('fee-reason').value.trim()}});toast('Platform maintenance fee policy updated');e.target.reset();await loadSuperView('maintenance');}catch(x){toast(x.message,true);}
   });
