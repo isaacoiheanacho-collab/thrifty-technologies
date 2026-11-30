@@ -1794,7 +1794,7 @@ footer a:hover { color: var(--g); }
       const tbody = document.querySelector('#payouts-table tbody');
       tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--muted);">Loading…</td></tr>';
       try {
-        const list = await api('/api/tenants/me/payouts/me');
+        const list = await api('/api/saver/payouts?limit=100');
         if (!list.length) {
           tbody.innerHTML = '<tr><td colspan="6"><div class="empty"><h3>No collections yet</h3><p>You will receive a collection once it is your turn.</p></div></td></tr>';
           return;
