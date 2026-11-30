@@ -1859,8 +1859,15 @@ footer a:hover { color: var(--g); }
       const content = document.getElementById('renewal-content');
       const empty = document.getElementById('renewal-empty');
       try {
-        const data = await api('/api/tenants/me/renewal');
-        if (!data) { content.style.display = 'none'; empty.style.display = 'block'; return; }
+        if (!state.tenant || !state.tenant.id) { content.style.display = 'none'; empty.style.display = 'block'; return; }
+        const renewal = await api('/api/renewals/' + encodeURIComponent(state.tenant.id));
+        const data = {
+          status: { renewalState: renewal.status === 'renewal_voting' ? 'VOTING' : renewal.status === 'completed' ? 'COMPLETED' : String(renewal.status || 'NONE').toUpperCase() },
+          myVote: renewal.my_vote ? String(renewal.my_vote).toUpperCase() : 'PENDING',
+          renewalDeadline: renewal.renewal_deadline_at,
+          votesCast: renewal.votes_cast,
+          eligibleMembers: renewal.eligible_members
+        };
         content.style.display = 'block'; empty.style.display = 'none';
         
         const text = document.getElementById('renewal-status-text');
@@ -1894,9 +1901,13 @@ footer a:hover { color: var(--g); }
         if (!confirm('Are you sure you want to vote ' + vote + '?')) return;
         btn.disabled = true;
         try {
-          await api('/api/tenants/me/renewal/vote', { method: 'POST', body: { vote: vote } });
-          toast('Vote submitted', 'success');
-          loadRenewal();
+          if (!state.tenant || !state.tenant.id) throw new Error('Your current circle membership could not be loaded.');
+          const renewalVote = vote === 'YES' ? 'continue' : 'end';
+          const result = await api('/api/renewals/' + encodeURIComponent(state.tenant.id) + '/vote', { method: 'POST', body: { vote: renewalVote } });
+          toast(result.status === 'renewed' ? 'Circle renewed successfully.' : result.status === 'ended' ? 'Circle renewal has ended.' : 'Vote submitted.', 'success');
+          await loadMe();
+          await loadDashboard();
+          await loadRenewal();
         } catch (err) {
           if (err && err.code === 'NETWORK_ERROR') showNetworkBanner();
           toast('Vote failed: ' + (err && err.message ? err.message : 'Unknown error'), 'error');
