@@ -428,6 +428,8 @@
           if (onboarding.phone !== phone) throw new Error('The verified phone does not match the registration details.');
           await api('/api/users/me', {method:'PATCH', body:{fullName:onboarding.fullName}});
           await api('/api/auth/super-admin/bootstrap', {method:'POST', body:{registrationSecret:onboarding.secret}});
+          const refreshed = await api('/api/auth/refresh', {method:'POST', body:{refreshToken:window.ROSCA_API.getRefreshToken()}});
+          window.ROSCA_API.setTokens(refreshed.accessToken, refreshed.refreshToken);
           sessionStorage.removeItem('rosca_super_admin_onboarding');
         }
         if (expectedRole === 'admin' && !['BRANCH_ADMIN','SUPER_ADMIN'].includes(data.user.role)) {
