@@ -3165,7 +3165,13 @@ footer a:hover { color: var(--g); }
       modal.classList.add('is-open');
       
       try {
-        const members = await api('/api/branch-admin/tenants/' + tenantId + '/members');
+        const tenantDetails = await api('/api/branch-admin/operations/tenants/' + encodeURIComponent(tenantId));
+        const members = (tenantDetails.members || []).map(m => ({
+          slotNumber: m.position,
+          fullName: m.full_name,
+          status: m.verification_status === 'approved' ? 'ACTIVE' : String(m.onboarding_status || 'PENDING').toUpperCase(),
+          joinedAt: m.joined_at
+        }));
         
         if (!members || !members.length) {
           tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--muted);">No members in this circle yet.</td></tr>';
