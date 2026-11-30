@@ -1,0 +1,93 @@
+name: Frontend quality checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**/*.html'
+      - 'assets/js/**'
+      - 'vercel.json'
+      - '.github/workflows/frontend-checks.yml'
+  pull_request:
+    paths:
+      - '**/*.html'
+      - 'assets/js/**'
+      - 'vercel.json'
+      - '.github/workflows/frontend-checks.yml'
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+      - name: Check dashboard and shared JavaScript syntax
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const os = require('node:os');
+          const cp = require('node:child_process');
+
+          const required = [
+            'index.html',
+            'join/index.html',
+            'branch/dashboard.html',
+            'saver/dashboard.html',
+            'super-admin/dashboard.html'
+          ];
+          for (const file of required) {
+            if (!fs.existsSync(file)) throw new Error('Missing required frontend page: ' + file);
+          }
+
+          JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
+
+          const htmlFiles = [];
+          function walk(dir) {
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+              if (entry.name === '.git' || entry.name === 'node_modules') continue;
+              const full = path.join(dir, entry.name);
+              if (entry.isDirectory()) walk(full);
+              else if (entry.isFile() && entry.name.endsWith('.html')) htmlFiles.push(full);
+            }
+          }
+          walk('.');
+
+          let checked = 0;
+          for (const htmlFile of htmlFiles) {
+            const html = fs.readFileSync(htmlFile, 'utf8');
+            const scripts = html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi);
+            for (const match of scripts) {
+              if (/\\bsrc\\s*=/.test(match[1])) continue;
+              if (/\\btype\\s*=\\s*["']application\\/ld\\+json["']/i.test(match[1])) continue;
+              const source = match[2].trim();
+              if (!source) continue;
+              const temp = path.join(os.tmpdir(), 'rosca-inline-' + (++checked) + '.js');
+              fs.writeFileSync(temp, source);
+              const result = cp.spawnSync(process.execPath, ['--check', temp], { encoding: 'utf8' });
+              fs.unlinkSync(temp);
+              if (result.status !== 0) {
+                process.stderr.write(result.stderr || result.stdout);
+                throw new Error('JavaScript syntax check failed in ' + htmlFile);
+              }
+            }
+          }
+
+          function checkJs(dir) {
+            if (!fs.existsSync(dir)) return;
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+              const full = path.join(dir, entry.name);
+              if (entry.isDirectory()) checkJs(full);
+              else if (entry.isFile() && entry.name.endsWith('.js')) {
+                const result = cp.spawnSync(process.execPath, ['--check', full], { encoding: 'utf8' });
+                if (result.status !== 0) {
+                  process.stderr.write(result.stderr || result.stdout);
+                  throw new Error('JavaScript syntax check failed in ' + full);
+                }
+              }
+            }
+          }
+          checkJs('assets/js');
+          console.log('Checked ' + checked + ' inline scripts and shared JavaScript files.');
+          NODE
