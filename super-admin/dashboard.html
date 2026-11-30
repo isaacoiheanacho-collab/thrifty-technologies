@@ -1278,7 +1278,21 @@
     async function loadOverview() {
       try {
         const stats = await api('/api/super-admin/stats');
-        
+        // The rebuilt platform analytics endpoint is the source of truth for
+        // cross-branch totals; the legacy stats endpoint supplies monthly cards.
+        try {
+          const platform = await api('/api/super-admin/analytics');
+          const tenantTotal = (platform.tenantsByStatus || []).reduce((sum, row) => sum + Number(row.count || 0), 0);
+          const activeTenants = (platform.tenantsByStatus || []).find(row => row.status === 'active');
+          document.getElementById('stat-branches-total').textContent = platform.branches.total;
+          document.getElementById('stat-branches-active').textContent = platform.branches.active;
+          document.getElementById('stat-members-total').textContent = platform.members.total;
+          document.getElementById('stat-tenants-total').textContent = tenantTotal;
+          document.getElementById('stat-tenants-active').textContent = activeTenants ? activeTenants.count : 0;
+        } catch (platformAnalyticsError) {
+          console.warn('Rebuilt platform analytics unavailable; using dashboard summary.', platformAnalyticsError);
+        }
+
         document.getElementById('hero-pending-branches').textContent = stats.branches.pending || 0;
         document.getElementById('hero-pending-kyc').textContent = stats.branches.pendingKyc || 0;
         document.getElementById('hero-pending-fees').textContent = stats.payouts.pendingFees || 0;
