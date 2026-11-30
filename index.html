@@ -1172,22 +1172,27 @@
     }
     window.addEventListener('resize', syncLoginVisualViewport);
 
-    // ── OTP login ───────────────────────────────────────────
-    const passwordRow = document.getElementById('login-password')?.closest('.form-row');
-    if (passwordRow) passwordRow.hidden = true;
+    // ── Password login ───────────────────────────────────────
+    const passwordInput = document.getElementById('login-password');
     const loginHint = document.querySelector('.login-dropdown__subtitle');
-    if (loginHint) loginHint.textContent = 'Enter your phone number and we will send a one-time verification code.';
+    if (loginHint) loginHint.textContent = 'Sign in with your registered phone number and password.';
     loginForm.addEventListener('submit', async function (e) {
       e.preventDefault(); clearLoginStatus();
       const phone = phoneInput.value.trim();
-      if (!/^\\+[1-9]\\d{6,14}$/.test(phone)) return setLoginStatus('Phone must be in international format, e.g. +447700900123.', 'error');
-      loginSubmit.disabled = true; loginSubmit.textContent = 'Sending code…';
+      const password = passwordInput.value;
+      if (!/^\+[1-9]\d{6,14}$/.test(phone)) return setLoginStatus('Phone must be in international format, e.g. +447700900123.', 'error');
+      if (!password) return setLoginStatus('Enter your password.', 'error');
+      loginSubmit.disabled = true; loginSubmit.textContent = 'Signing in…';
       try {
-        await api('/api/auth/otp/request', { method: 'POST', body: { phone } });
-        setLoginStatus('Verification code sent. Opening verification…', 'success');
-        setTimeout(() => { window.location.href = '/auth/verify.html?phone=' + encodeURIComponent(phone) + '&role=admin'; }, 450);
+        const data = await api('/api/auth/login', { method: 'POST', body: { phone, password } });
+        if (!['BRANCH_ADMIN', 'SUPER_ADMIN'].includes(data.user.role)) {
+          throw new Error('This account does not have community administrator access. Use the Saver login.');
+        }
+        window.ROSCA_API.setTokens(data.accessToken, data.refreshToken);
+        setLoginStatus('Signed in. Opening your dashboard…', 'success');
+        setTimeout(() => { window.location.href = window.ROSCA_API.homeForRole(data.user.role); }, 350);
       } catch (err) {
-        setLoginStatus(err.message || 'Could not send a verification code.', 'error');
+        setLoginStatus(err.message || 'Sign in failed.', 'error');
         loginSubmit.disabled = false; loginSubmit.textContent = 'Log in';
       }
     });
