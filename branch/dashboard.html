@@ -3065,7 +3065,7 @@ footer a:hover { color: var(--g); }
             '<td>' + penceToGbp(c.contributionAmountPence) + '</td>' +
             '<td>' + escapeHtml(c.contributionFrequency) + '</td>' +
             '<td>' + c.memberCapacity + ' / ' + c.collectionPositions + '</td>' +
-            '<td>' + c.contributionWindowDays + ' / ' + c.cycleDurationDays + ' / ' + c.tenureDurationDays + ' days</td>' +
+            '<td>' + c.durationPeriods + ' ' + (String(c.contributionFrequency).toLowerCase() === 'monthly' ? 'months' : 'weeks') + '</td>' +
             '<td>' + (c.tenantCount || 0) + ' <span style="color:var(--muted);">(' + (c.fillingCount || 0) + ' filling)</span></td></tr>';
         }).join('') : '<tr><td colspan="6" style="text-align:center;padding:32px;color:var(--muted);">No groups created yet.</td></tr>';
       } catch (error) {
