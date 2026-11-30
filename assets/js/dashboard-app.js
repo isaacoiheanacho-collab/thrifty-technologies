@@ -85,11 +85,11 @@
     }
     if(view==='contributions'){
       state.contributions=await api('/api/branch-admin/operations/contributions?branchId='+state.branch.id+'&limit=100');
-      $('contribution-table').innerHTML=table(['Saver','Circle','Period','Amount','Status','Actions'],state.contributions.map(c=>{
+      $('contribution-table').innerHTML=table(['Saver','Circle','Period','Amount','Status','Actions','Receipt'],state.contributions.map(c=>{
         let actions='';
         if(c.status==='pending') actions='<button class="small" data-contrib="'+esc(c.id)+'" data-status="received">Confirm received</button> <button class="small danger" data-contrib="'+esc(c.id)+'" data-status="failed">Failed</button>';
         if(c.status==='received') actions='<button class="small" data-contrib="'+esc(c.id)+'" data-status="reconciled">Reconcile</button>';
-        return row([esc(c.full_name),esc(c.tenant_id.slice(0,8)),c.period_number,money(c.amount_pence),status(c.status),actions]);
+        return row([esc(c.full_name),esc(c.tenant_id.slice(0,8)),c.period_number,money(c.amount_pence),status(c.status),actions,'<button class="small" data-receipts="contribution" data-id="'+esc(c.id)+'">Receipt</button>']);
       }));
     }
     if(view==='payouts'){
