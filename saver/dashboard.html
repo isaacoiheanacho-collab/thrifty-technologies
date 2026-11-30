@@ -1513,12 +1513,39 @@ footer a:hover { color: var(--g); }
     // ── TENANT STATUS (Full Table) ───────────────────────────
     async function loadTenantStatus() {
       const tbody = document.querySelector('#tenant-table tbody');
+      const historyBody = document.querySelector('#membership-history-table tbody');
       tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:40px;color:var(--muted);">Loading…</td></tr>';
+      if (historyBody) historyBody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted);">Loading memberships…</td></tr>';
+
+      try {
+        const memberships = await api('/api/saver/memberships?limit=100');
+        if (!Array.isArray(memberships) || !memberships.length) {
+          if (historyBody) historyBody.innerHTML = '<tr><td colspan="6"><div class="empty"><h3>No memberships yet</h3><p>Your approved circle memberships will appear here.</p></div></td></tr>';
+        } else if (historyBody) {
+          historyBody.innerHTML = memberships.map(function (m) {
+            const circleStatus = String(m.tenant_status || 'unknown').replace(/_/g, ' ').toUpperCase();
+            const onboarding = String(m.onboarding_status || 'incomplete').replace(/_/g, ' ').toUpperCase();
+            const verification = String(m.verification_status || 'pending').replace(/_/g, ' ').toUpperCase();
+            const badge = m.tenant_status === 'active' ? 'success' : m.tenant_status === 'filling' ? 'info' : 'neutral';
+            return '<tr>' +
+              '<td>' + escapeHtml(m.branch_name || 'Community') + '</td>' +
+              '<td><strong>' + escapeHtml(m.configuration_name || 'Circle') + '</strong><br><span style="font-size:11px;color:var(--muted);">' + escapeHtml(String(m.frequency || '').toUpperCase()) + ' · ' + penceToGbp(m.contribution_amount_pence) + '</span></td>' +
+              '<td>' + escapeHtml(m.tenant_sequence) + '</td>' +
+              '<td><span class="badge badge--neutral">' + escapeHtml(m.position) + '</span></td>' +
+              '<td><span class="badge badge--' + badge + '">' + escapeHtml(circleStatus) + '</span></td>' +
+              '<td>' + escapeHtml(onboarding + ' / ' + verification) + '</td>' +
+            '</tr>';
+          }).join('');
+        }
+      } catch (membershipError) {
+        if (historyBody) historyBody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:#e32626;">' + escapeHtml(membershipError && membershipError.message ? membershipError.message : 'Membership history is unavailable.') + '</td></tr>';
+      }
+
       try {
         const data = await api('/api/tenants/me/contributions');
         const members = data.members || [];
         if (!members.length) {
-          tbody.innerHTML = '<tr><td colspan="4"><div class="empty"><h3>No data yet</h3></div></td></tr>';
+          tbody.innerHTML = '<tr><td colspan="4"><div class="empty"><h3>No co-saver data yet</h3></div></td></tr>';
           return;
         }
         tbody.innerHTML = members.map(function (m) {
