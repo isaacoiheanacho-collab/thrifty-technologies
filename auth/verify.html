@@ -265,7 +265,7 @@
     const params = new URLSearchParams(window.location.search);
     const phoneParam = params.get('phone');
     const nextParam = params.get('next');
-    const branchSlug = params.get('branch');
+    const branchSlug = params.get('branch');\n    const otpPurpose = params.get('purpose') === 'password_reset' ? 'password_reset' : 'phone_verification';
 
     if (branchSlug) {
       const backLink = document.querySelector('.footer-note a');
@@ -376,7 +376,7 @@
       try {
         await api('/api/auth/otp/request', {
           method: 'POST',
-          body: { phone: phone },
+          body: { phone: phone, purpose: otpPurpose },
         });
         setStatus('If your account is eligible, a new verification code has been sent.', 'success');
         startCountdown();
@@ -412,10 +412,18 @@
       try {
         const data = await api('/api/auth/otp/verify', {
           method: 'POST',
-          body: { phone: phone, code: code },
+          body: { phone: phone, code: code, purpose: otpPurpose },
         });
 
-        // The current backend returns tokens at the top level.
+        if (otpPurpose === 'password_reset') {
+          if (!data.resetToken) throw new Error('Password reset verification did not complete.');
+          sessionStorage.setItem('rosca_password_reset_token', data.resetToken);
+          window.location.href = '/auth/reset-password.html';
+          return;
+        }
+
+        // Phone verification creates a short onboarding session; the account
+        // must set its initial password before the registration can finish.
         window.ROSCA_API.setTokens(data.accessToken, data.refreshToken);
         const expectedRole = params.get('role');
         if (expectedRole === 'super-admin-onboard') {
@@ -426,11 +434,23 @@
           }
           const onboarding = JSON.parse(raw);
           if (onboarding.phone !== phone) throw new Error('The verified phone does not match the registration details.');
+          const secured = await api('/api/auth/password/set', {method:'POST', body:{password:onboarding.password}});
+          window.ROSCA_API.setTokens(secured.accessToken, secured.refreshToken);
           await api('/api/users/me', {method:'PATCH', body:{fullName:onboarding.fullName}});
           await api('/api/auth/super-admin/bootstrap', {method:'POST', body:{registrationSecret:onboarding.secret}});
           const refreshed = await api('/api/auth/refresh', {method:'POST', body:{refreshToken:window.ROSCA_API.getRefreshToken()}});
           window.ROSCA_API.setTokens(refreshed.accessToken, refreshed.refreshToken);
           sessionStorage.removeItem('rosca_super_admin_onboarding');
+        } else {
+          const registrationPassword = sessionStorage.getItem('rosca_registration_password');
+          const registrationPhone = sessionStorage.getItem('rosca_registration_phone');
+          if (registrationPassword) {
+            if (registrationPhone !== phone) throw new Error('The verified phone does not match the registration details.');
+            const secured = await api('/api/auth/password/set', {method:'POST', body:{password:registrationPassword}});
+            window.ROSCA_API.setTokens(secured.accessToken, secured.refreshToken);
+          }
+          sessionStorage.removeItem('rosca_registration_password');
+          sessionStorage.removeItem('rosca_registration_phone');
         }
         if (expectedRole === 'admin' && !['BRANCH_ADMIN','SUPER_ADMIN'].includes(data.user.role)) {
           window.ROSCA_API.clearTokens();
