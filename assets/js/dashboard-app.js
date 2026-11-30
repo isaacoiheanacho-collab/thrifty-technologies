@@ -59,6 +59,17 @@
     select.addEventListener('change',async()=>{state.branch=state.branches.find(b=>b.id===select.value);await loadBranchView(currentView());});
     state.branch=state.branches[0]; select.value=state.branch.id;
     if($('branch-name')) $('branch-name').textContent=state.branch.name;
+    // The branch slug is the stable public address used by the saver joining journey.
+    const publicSlug=state.branch.slug;
+    const publicUrl=publicSlug ? new URL('/join/'+encodeURIComponent(publicSlug),window.location.origin).toString() : '';
+    if($('branch-public-slug')) $('branch-public-slug').textContent=publicSlug ? 'Community address: /join/'+publicSlug : 'A public address has not been assigned yet.';
+    if($('branch-public-url')) $('branch-public-url').value=publicUrl;
+    if($('open-branch-public-url')) { $('open-branch-public-url').href=publicUrl || '#'; $('open-branch-public-url').hidden=!publicUrl; }
+    if($('copy-branch-public-url')) $('copy-branch-public-url').onclick=async()=>{
+      if(!publicUrl)return toast('This branch has no public address yet.',true);
+      try { await navigator.clipboard.writeText(publicUrl); toast('Public community link copied'); }
+      catch(_) { $('branch-public-url').focus(); $('branch-public-url').select(); toast('Select and copy the community link'); }
+    };
   }
   async function loadBranchView(view){
     if(!state.branch)return;
