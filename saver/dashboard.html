@@ -1195,7 +1195,8 @@ footer a:hover { color: var(--g); }
 
         // Check KYC status for banner
         try {
-          const kyc = await api('/api/kyc/me');
+          const kycResponse = await api('/api/kyc/me');
+          const kyc = Array.isArray(kycResponse) ? kycResponse[0] : kycResponse;
           if (kyc && kyc.status !== 'APPROVED') {
             document.getElementById('kyc-banner').style.display = 'block';
           }
@@ -1849,7 +1850,8 @@ footer a:hover { color: var(--g); }
       approvedState.style.display = 'none';
 
       try {
-        const kyc = await api('/api/kyc/me');
+        const kycResponse = await api('/api/kyc/me');
+          const kyc = Array.isArray(kycResponse) ? kycResponse[0] : kycResponse;
         if (!kyc) {
           form.style.display = 'block';
           if (state.user) {
