@@ -1305,7 +1305,7 @@
       api('/api/circle-configurations/public').then(function (rows) {
         rows = (rows || []).filter(function(c){ return c.branch_id === branchId; });
         configSelect.innerHTML = '<option value="">Choose a group</option>' + rows.map(function (c) {
-          return '<option value="' + escapeHtml(c.id) + '">' + escapeHtml(c.name) + ' — ' + escapeHtml(c.frequency) + ' — ' + escapeHtml(penceToGbp(c.contribution_amount_pence)) + ' / contribution — ' + c.max_co_savers + ' co-savers — ' + c.duration_periods + ' collection periods</option>';
+          return '<option value="' + escapeHtml(c.id) + '">' + escapeHtml(c.name) + ' — ' + escapeHtml(c.frequency) + ' — ' + escapeHtml(penceToGbp(c.contribution_amount_pence)) + ' / contribution — ' + c.max_co_savers + ' co-savers — ' + c.duration_periods + ' collection periods — ' + (Number(c.maintenance_fee_bps || 0) / 100).toFixed(2) + '% platform fee</option>';
         }).join('');
         if (!rows || !rows.length) { configSelect.innerHTML = '<option value="">No groups available</option>'; configSummary.textContent = 'This community has not published a savings group yet. Please contact the Community Admin.'; }
         update();
