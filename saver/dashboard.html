@@ -1891,6 +1891,8 @@ footer a:hover { color: var(--g); }
 
         const fd = new FormData();
         fd.append('selfie', fileInput.files[0]);
+        if (!state.tenant || !state.tenant.id) throw new Error('Join a circle before submitting KYC.');
+        fd.append('tenantId', state.tenant.id);
         
         const exactName = state.user.fullName.trim();
         fd.append('legalName', exactName);
