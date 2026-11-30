@@ -222,6 +222,7 @@
   if(!secret)return status('Registration secret is required.','error');
   if(fullName.length<2)return status('Enter your full name.','error');
   if(!/^\+[1-9]\d{6,14}$/.test(phone))return status('Phone must be in E.164 format.','error');
+  if(password.length<10||password.length>72||!/[0-9]/.test(password)||!/[^A-Za-z0-9]/.test(password))return status('Use at least 10 characters, including one number and one symbol.','error');
   btn.disabled=true;btn.textContent='Sending verification code…';
   try{
    await api('/api/auth/otp/request',{method:'POST',body:{phone}});
