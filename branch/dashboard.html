@@ -1804,7 +1804,7 @@ footer a:hover { color: var(--g); }
       try {
         const me = await api('/api/users/me');
         if (!me || me.role !== 'BRANCH_ADMIN' || !me.branchId) return;
-        const branch = await api('/api/branches/id/' + me.branchId);
+        const branch = await api('/api/branches/' + me.branchId + '/settings');
         if (branch && branch.slug) {
           const link = document.getElementById('footer-dashboard-link');
           if (link) link.href = '/dashboard.html?branch=' + encodeURIComponent(branch.slug);
@@ -2244,7 +2244,7 @@ footer a:hover { color: var(--g); }
         return;
       }
       try {
-        const b = await api('/api/branches/id/' + state.user.branchId);
+        const b = await api('/api/branches/' + state.user.branchId + '/settings');
         state.branch = b;
         document.getElementById('bf-name').value = b.name || '';
         document.getElementById('bf-slug').value = b.slug || '';
