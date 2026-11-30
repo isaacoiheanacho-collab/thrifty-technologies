@@ -2185,7 +2185,42 @@
 
           <h3 style="font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 12px; color: var(--ink);">Bank Details (For Payouts)</h3>
           ${bankHtml}
+          ${user.kyc_status === 'UNDER_REVIEW' && user.kyc_id ? `
+            <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
+              <button type="button" class="btn btn--ghost" id="saver-kyc-reject">Reject KYC</button>
+              <button type="button" class="btn btn--primary" id="saver-kyc-approve">Confirm KYC</button>
+            </div>` : ''}
         `;
+
+        const approveKycButton = body.querySelector('#saver-kyc-approve');
+        const rejectKycButton = body.querySelector('#saver-kyc-reject');
+        if (approveKycButton) approveKycButton.addEventListener('click', async () => {
+          if (!confirm('Confirm this Branch Admin-reviewed saver KYC?')) return;
+          approveKycButton.disabled = true;
+          try {
+            await api('/api/super-admin/kyc/' + encodeURIComponent(user.kyc_id) + '/approve', { method: 'PATCH' });
+            toast('Saver KYC confirmed.', 'success');
+            await openSaverModal(saverId);
+            loadSavers();
+          } catch (error) {
+            toast('KYC confirmation failed: ' + (error.message || 'Unknown error'), 'error');
+            approveKycButton.disabled = false;
+          }
+        });
+        if (rejectKycButton) rejectKycButton.addEventListener('click', async () => {
+          const reason = prompt('Reason for rejecting this KYC (at least 5 characters):');
+          if (!reason || reason.trim().length < 5) return;
+          rejectKycButton.disabled = true;
+          try {
+            await api('/api/super-admin/kyc/' + encodeURIComponent(user.kyc_id) + '/reject', { method: 'PATCH', body: { reason: reason.trim() } });
+            toast('Saver KYC rejected.', 'info');
+            await openSaverModal(saverId);
+            loadSavers();
+          } catch (error) {
+            toast('KYC rejection failed: ' + (error.message || 'Unknown error'), 'error');
+            rejectKycButton.disabled = false;
+          }
+        });
         
       } catch (err) {
         if (err && err.code === 'NETWORK_ERROR') showNetworkBanner();
