@@ -2316,11 +2316,13 @@ footer a:hover { color: var(--g); }
         const kycResponse = await api('/api/kyc/me');
           const kyc = Array.isArray(kycResponse) ? kycResponse[0] : kycResponse;
         adminKycStatus = String((kyc && kyc.status) || 'NOT_SUBMITTED').trim().toUpperCase();
-        const communityName = (kyc && kyc.accountName) || '';
-        // Both read-only fields show the community name saved at registration.
-        // The bank-card holder name is sourced from the independent KYC account_name value.
-        document.getElementById('kyc-admin-legal-name').value = communityName;
-        document.getElementById('kyc-admin-account-holder').value = communityName;
+        const legalName = (state.user && state.user.fullName) || '';
+        const accountHolderName = (kyc && kyc.accountName) || legalName;
+        // Legal identity must match the authenticated user's verified profile.
+        // The branch payout account defaults to that name unless a previously
+        // submitted bank account holder name is already on record.
+        document.getElementById('kyc-admin-legal-name').value = legalName;
+        document.getElementById('kyc-admin-account-holder').value = accountHolderName;
         document.getElementById('kyc-admin-bank-name').value = (kyc && kyc.bankName) || '';
         document.getElementById('kyc-admin-sort-code').value = (kyc && kyc.sortCode) || '';
         document.getElementById('kyc-admin-account-number').value = (kyc && kyc.accountNumber) || '';
