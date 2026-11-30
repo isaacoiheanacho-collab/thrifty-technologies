@@ -1049,6 +1049,7 @@
 
 <script src="/assets/js/config.js"></script>
 <script src="/assets/js/api.js"></script>
+<script src="/assets/js/notifications.js"></script>
 <script>
   (function () {
     'use strict';
@@ -2433,6 +2434,7 @@
       try {
         const ok = await loadMe();
         if (!ok) return;
+        if (window.ROSCANotifications) await window.ROSCANotifications.start();
         applyMobileTableLabels();
         showSection('overview');
       } catch (err) {
