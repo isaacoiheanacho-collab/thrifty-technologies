@@ -1380,7 +1380,7 @@
                   <span style="font-size:11px; color:var(--muted);">£${f.amountGbp} · ${escapeHtml(f.reference || '—')}</span>
                 </td>
                 <td style="text-align: right;">
-                  <span class="badge badge--neutral">Withheld on payout</span>
+                  <span class="badge badge--neutral">Withheld when payout is paid</span>
                 </td>
               </tr>
             `).join('');
@@ -1971,7 +1971,7 @@
                         <td><strong>${escapeHtml(m.fullName)}</strong></td>
                         <td><span class="badge badge--${statusBadge}">${statusText}</span></td>
                         <td>${amt}</td>
-                        <td>${formatDate(m.intentDeadlineAt || new Date())}</td>
+                        <td>${formatDate(m.joinedAt || m.intentDeadlineAt || new Date())}</td>
                       </tr>
                     `;
                   }).join('')}
