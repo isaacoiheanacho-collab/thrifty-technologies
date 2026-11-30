@@ -418,6 +418,18 @@
         // The current backend returns tokens at the top level.
         window.ROSCA_API.setTokens(data.accessToken, data.refreshToken);
         const expectedRole = params.get('role');
+        if (expectedRole === 'super-admin-onboard') {
+          const raw = sessionStorage.getItem('rosca_super_admin_onboarding');
+          if (!raw) {
+            window.ROSCA_API.clearTokens();
+            throw Object.assign(new Error('Super Admin registration details expired. Please restart registration.'), {code:'SUPER_ADMIN_ONBOARDING_MISSING'});
+          }
+          const onboarding = JSON.parse(raw);
+          if (onboarding.phone !== phone) throw new Error('The verified phone does not match the registration details.');
+          await api('/api/users/me', {method:'PATCH', body:{fullName:onboarding.fullName}});
+          await api('/api/auth/super-admin/bootstrap', {method:'POST', body:{registrationSecret:onboarding.secret}});
+          sessionStorage.removeItem('rosca_super_admin_onboarding');
+        }
         if (expectedRole === 'admin' && !['BRANCH_ADMIN','SUPER_ADMIN'].includes(data.user.role)) {
           window.ROSCA_API.clearTokens();
           throw Object.assign(new Error('This phone is not registered as a community or platform administrator.'), { code:'ROLE_MISMATCH' });
