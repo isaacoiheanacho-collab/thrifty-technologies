@@ -189,6 +189,11 @@
           <input class="form-input" type="tel" id="admin-phone" required placeholder="+447842338546" />
           <span class="form-hint">E.164 format. We'll text a 6-digit code here.</span>
         </div>
+        <div class="form-row">
+          <label class="form-label" for="admin-password">Password</label>
+          <input class="form-input" type="password" id="admin-password" required minlength="10" maxlength="72" autocomplete="new-password" placeholder="At least 10 chars, 1 number, 1 symbol" />
+          <span class="form-hint">At least 10 characters, including one number and one symbol.</span>
+        </div>
       </fieldset>
 
       <button type="submit" class="btn btn--primary btn--block" id="submit-btn">
@@ -213,7 +218,7 @@
   e.preventDefault();
   const secret=document.getElementById('secret-key').value;
   const fullName=document.getElementById('admin-name').value.trim();
-  const phone=document.getElementById('admin-phone').value.trim();
+  const phone=document.getElementById('admin-phone').value.trim();\n  const password=document.getElementById('admin-password').value;
   if(!secret)return status('Registration secret is required.','error');
   if(fullName.length<2)return status('Enter your full name.','error');
   if(!/^\+[1-9]\d{6,14}$/.test(phone))return status('Phone must be in E.164 format.','error');
