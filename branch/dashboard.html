@@ -2765,7 +2765,17 @@ footer a:hover { color: var(--g); }
       try {
         const selectedTenantId=selectedTenantForFilter('payout-tenant-filter');
         const tenantIds=selectedTenantId?[selectedTenantId]:selectedTenantIds();
-        const groups=await Promise.all(tenantIds.map(async tenantId=>{let offset=0,rows=[];while(true){const result=await api('/api/branch-admin/payouts?limit=100&offset='+offset+'&tenantId='+encodeURIComponent(tenantId));const page=result.intents||[];rows.push(...page);if(page.length<100||rows.length>=Number(result.total||0))break;offset+=page.length;}return rows;}));
+        const groups=await Promise.all(tenantIds.map(async tenantId=>{
+          let offset=0,rows=[];
+          while(true){
+            const q=new URLSearchParams({branchId:state.user.branchId,tenantId,limit:'100',offset:String(offset)});
+            const page=await api('/api/branch-admin/operations/payouts?'+q.toString());
+            rows.push(...(Array.isArray(page)?page:[]));
+            if(!Array.isArray(page)||page.length<100)break;
+            offset+=page.length;
+          }
+          return rows;
+        }));
         let intents=groups.flat();
 
         if (filter === 'CONFIRMED') intents = intents.filter(p => p.state === 'CONFIRMED');
