@@ -218,7 +218,8 @@
   e.preventDefault();
   const secret=document.getElementById('secret-key').value;
   const fullName=document.getElementById('admin-name').value.trim();
-  const phone=document.getElementById('admin-phone').value.trim();\n  const password=document.getElementById('admin-password').value;
+  const phone=document.getElementById('admin-phone').value.trim();
+  const password=document.getElementById('admin-password').value;
   if(!secret)return status('Registration secret is required.','error');
   if(fullName.length<2)return status('Enter your full name.','error');
   if(!/^\+[1-9]\d{6,14}$/.test(phone))return status('Phone must be in E.164 format.','error');
