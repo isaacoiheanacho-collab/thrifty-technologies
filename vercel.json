@@ -24,6 +24,7 @@
     { "source": "/super-admin/dashboard", "destination": "/super-admin/dashboard.html" },
     { "source": "/super-admin/register", "destination": "/super-admin/register.html" },
 
+    { "source": "/join/:slug", "destination": "/join/index.html?branch=:slug" },
     { "source": "/join", "destination": "/join/index.html" }
   ]
 }
