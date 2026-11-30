@@ -678,7 +678,7 @@
         <div class="hero__stats">
           <div class="hero__stat"><span class="hero__stat-value">Flexible</span><span class="hero__stat-label">Circle size</span></div>
           <div class="hero__stat"><span class="hero__stat-value">Configurable</span><span class="hero__stat-label">Collection positions</span></div>
-          <div class="hero__stat"><span class="hero__stat-value">1.5%</span><span class="hero__stat-label">Platform fee</span></div>
+          <div class="hero__stat"><span class="hero__stat-value">Configurable</span><span class="hero__stat-label">Platform fee</span></div>
           <div class="hero__stat"><span class="hero__stat-value">50%</span><span class="hero__stat-label">Maximum TVC adjustment of one contribution</span></div>
         </div>
       </div>
@@ -973,8 +973,8 @@
           const payload = JSON.parse(atob(token.split('.')[1]));
 
           if (payload.role === 'BRANCH_ADMIN' && payload.branchId) {
-            const b = await api('/api/branches/id/' + encodeURIComponent(payload.branchId));
-            if (b.slug === branchSlug) {
+            const mine = await api('/api/branches/mine');
+            if ((mine || []).some(b => b.slug === branchSlug)) {
               isOwnAdmin = true;
             }
           }
@@ -989,8 +989,7 @@
       } else {
         let contactPhone = null;
         try {
-          const status = await api('/api/branches/' + encodeURIComponent(branchSlug) + '/status');
-          contactPhone = status.contactPhone;
+          // The public branch contract currently exposes no contact phone.
         } catch (e) {
           // Ignore — fall through to generic "back to home".
         }
@@ -1166,7 +1165,7 @@
       });
 
       wireLogin(branchSlug, b.id);
-      wireConsent(branchSlug);
+      wireConsent(branchSlug, b.id);
     }
 
     // ── Login dropdown positioning ─────────────────────────
@@ -1264,113 +1263,34 @@
       const loginForm = document.getElementById('login-form');
       const loginStatus = document.getElementById('login-status');
       const loginSubmit = document.getElementById('login-submit');
-
+      const passwordRow = document.getElementById('login-password')?.closest('.form-row');
+      if (passwordRow) passwordRow.hidden = true;
+      const hint = document.querySelector('.login-dropdown__subtitle');
+      if (hint) hint.textContent = 'Enter your phone number and we will send a one-time verification code.';
       function setLoginStatus(message, kind) {
         loginStatus.textContent = message;
         loginStatus.className = 'form-status is-visible form-status--' + kind;
       }
-      function clearLoginStatus() {
-        loginStatus.className = 'form-status';
-        loginStatus.textContent = '';
-      }
-
       loginForm.addEventListener('submit', async function (e) {
         e.preventDefault();
-        clearLoginStatus();
-
         const phone = document.getElementById('login-phone').value.trim();
-        const password = document.getElementById('login-password').value;
-
-        if (!/^\+[1-9]\d{6,14}$/.test(phone)) {
-          return setLoginStatus('Phone must be in E.164 format, e.g. +447912345678.', 'error');
-        }
-        if (!password) {
-          return setLoginStatus('Password is required.', 'error');
-        }
-
-        loginSubmit.disabled = true;
-        loginSubmit.textContent = 'Logging in…';
-
+        if (!/^\\+[1-9]\\d{6,14}$/.test(phone)) return setLoginStatus('Phone must be in international format, e.g. +447700900123.', 'error');
+        loginSubmit.disabled = true; loginSubmit.textContent = 'Sending code…';
         try {
-          const data = await api('/api/auth/login', {
-            method: 'POST',
-            body: { phone: phone, password: password },
-          });
-
-          const role = data.user.role;
-
-          // ── INTENTIONAL LOGOUT #1: wrong role ──
-          if (role !== 'SAVER') {
-            window.ROSCA_API.clearTokens();
-            if (role === 'BRANCH_ADMIN' || role === 'SUPER_ADMIN') {
-              return setLoginStatus('This login is for savers. Community partner admins should log in from the platform landing page.', 'error');
-            }
-            return setLoginStatus('This login is for savers only.', 'error');
-          }
-
-          try {
-            const branch = await api('/api/branches/' + encodeURIComponent(slug));
-            if (data.user.branchId !== branch.id) {
-              // ── INTENTIONAL LOGOUT #2: wrong branch (via slug) ──
-              window.ROSCA_API.clearTokens();
-              return setLoginStatus('You are not a member of this community. Please log in from your own community page.', 'error');
-            }
-          } catch (branchErr) {
-            // If the slug lookup failed due to network, fall back to branchId
-            if (branchErr && branchErr.code === 'NETWORK_ERROR') {
-              showNetworkBanner();
-              // Don't wipe tokens — the login itself succeeded, we just
-              // can't verify the branch right now. Let the saver in; the
-              // dashboard will re-verify when the network recovers.
-            } else if (branchId && data.user.branchId !== branchId) {
-              // ── INTENTIONAL LOGOUT #3: wrong branch (via branchId) ──
-              window.ROSCA_API.clearTokens();
-              return setLoginStatus('You are not a member of this community. Please log in from your own community page.', 'error');
-            }
-          }
-
-          window.ROSCA_API.setTokens(data.tokens.accessToken, data.tokens.refreshToken);
-          setLoginStatus('✓ Logged in. Redirecting…', 'success');
-
-          setTimeout(function () {
-            window.location.href = role === 'SAVER'
-              ? '/saver/dashboard.html?branch=' + encodeURIComponent(slug)
-              : homeForRole(role);
-          }, 700);
-        } catch (err) {
-          const code = err && err.code;
-
-          // Network failures do NOT invalidate the user's existing session.
-          if (code === 'NETWORK_ERROR') {
-            showNetworkBanner();
-            setLoginStatus('Network issue — please check your connection and try again.', 'error');
-            loginSubmit.disabled = false;
-            loginSubmit.textContent = 'Log in';
-            return;
-          }
-
-          if (code === 'AUTH_INVALID_CREDENTIALS') {
-            setLoginStatus('Invalid phone or password. Try again.', 'error');
-          } else if (code === 'AUTH_ACCOUNT_SUSPENDED') {
-            setLoginStatus('This account is suspended. Contact your community partner admin.', 'error');
-          } else if (code === 'AUTH_PHONE_NOT_VERIFIED') {
-            setLoginStatus('Your phone is not verified yet. Redirecting…', 'info');
-            setTimeout(function () {
-              window.location.href = '/auth/verify.html?phone=' + encodeURIComponent(phone) + '&branch=' + encodeURIComponent(slug) + '&next=' + encodeURIComponent('/saver/dashboard.html?branch=' + encodeURIComponent(slug));
-            }, 1500);
-          } else if (code === 'RATE_LIMIT_EXCEEDED') {
-            setLoginStatus('Too many attempts. Please wait a minute and try again.', 'error');
-          } else {
-            setLoginStatus((err && err.message) || 'Login failed. Please try again.', 'error');
-          }
-          loginSubmit.disabled = false;
-          loginSubmit.textContent = 'Log in';
+          await api('/api/auth/otp/request', {method:'POST', body:{phone}});
+          setLoginStatus('Verification code sent. Opening verification…', 'success');
+          const next='/saver/dashboard.html?branch='+encodeURIComponent(slug);
+          setTimeout(()=>{window.location.href='/auth/verify.html?phone='+encodeURIComponent(phone)+'&role=member&branch='+encodeURIComponent(slug)+'&next='+encodeURIComponent(next);},450);
+        } catch(err) {
+          setLoginStatus(err.message || 'Could not send a verification code.', 'error');
+          loginSubmit.disabled=false;loginSubmit.textContent='Log in';
         }
       });
     }
 
+
     // ── Consent gate ───────────────────────────────────────
-    function wireConsent(slug) {
+    function wireConsent(slug, branchId) {
       const cbBranchTerms = document.getElementById('consent-branch-terms');
       const cbBranchPrivacy = document.getElementById('consent-branch-privacy');
       const cbPlatform = document.getElementById('consent-platform');
@@ -1380,9 +1300,10 @@
       const all = [cbBranchTerms, cbBranchPrivacy, cbPlatform];
       const configSelect = document.getElementById('circle-configuration-select');
       const configSummary = document.getElementById('circle-configuration-summary');
-      api('/api/circle-configurations/' + encodeURIComponent(slug)).then(function (rows) {
-        configSelect.innerHTML = '<option value="">Choose a group</option>' + (rows || []).map(function (c) {
-          return '<option value="' + escapeHtml(c.id) + '">' + escapeHtml(c.name) + ' — ' + escapeHtml(c.contributionFrequency) + ' — ' + escapeHtml(penceToGbp(c.contributionAmountPence)) + ' / contribution — ' + c.memberCapacity + ' co-savers — approx. ' + c.tenureDurationDays + ' days total</option>';
+      api('/api/circle-configurations/public').then(function (rows) {
+        rows = (rows || []).filter(function(c){ return c.branch_id === branchId; });
+        configSelect.innerHTML = '<option value="">Choose a group</option>' + rows.map(function (c) {
+          return '<option value="' + escapeHtml(c.id) + '">' + escapeHtml(c.name) + ' — ' + escapeHtml(c.frequency) + ' — ' + escapeHtml(penceToGbp(c.contribution_amount_pence)) + ' / contribution — ' + c.max_co_savers + ' co-savers — ' + c.duration_periods + ' collection periods</option>';
         }).join('');
         if (!rows || !rows.length) { configSelect.innerHTML = '<option value="">No groups available</option>'; configSummary.textContent = 'This community has not published a savings group yet. Please contact the Community Admin.'; }
         update();

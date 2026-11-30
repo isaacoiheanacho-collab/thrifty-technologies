@@ -108,16 +108,15 @@
       return;
     }
     list.innerHTML = items.map(n => `
-      <article class="rosca-notify-item ${n.readAt ? '' : 'unread'}" data-id="${escapeHtml(n.id)}">
-        <strong>${escapeHtml(n.title)}</strong><p>${escapeHtml(n.body)}</p>
-        <small>${escapeHtml(new Date(n.createdAt).toLocaleString())}</small>
+      <article class="rosca-notify-item ${n.read_at ? '' : 'unread'}" data-id="${escapeHtml(n.id)}">
+        <strong>${escapeHtml((n.notification_type || 'Notification').replace(/[._]/g,' '))}</strong><p>${escapeHtml(n.payload ? JSON.stringify(n.payload) : '')}</p>
+        <small>${escapeHtml(new Date(n.created_at).toLocaleString())}</small>
       </article>`).join('');
   }
   async function loadFeed() {
     try {
-      const data = await api('/api/notifications?limit=20&offset=0');
-      render(data.notifications || []);
-      setUnread(data.unread || 0);
+      const data = await api('/api/notifications?limit=20');
+      render(Array.isArray(data) ? data : []);
     } catch (err) {
       list.innerHTML = '<div class="rosca-notify-empty">Notifications are temporarily unavailable.</div>';
       console.warn('[notifications] feed load failed', err);
@@ -126,12 +125,12 @@
   async function refreshCount() {
     try {
       const data = await api('/api/notifications/unread-count');
-      setUnread(data.count || 0);
+      setUnread(data.unreadCount || 0);
     } catch (_) {}
   }
   async function markRead(id) {
     try {
-      await api('/api/notifications/' + encodeURIComponent(id) + '/read', {method:'POST'});
+      await api('/api/notifications/' + encodeURIComponent(id) + '/read', {method:'PATCH'});
       await loadFeed();
     } catch (err) { console.warn('[notifications] mark read failed', err); }
   }
@@ -139,7 +138,7 @@
     if (n.id && seenNotificationIds.has(n.id)) return;
     if (n.id) { seenNotificationIds.add(n.id); if (seenNotificationIds.size > 300) seenNotificationIds.delete(seenNotificationIds.values().next().value); }
     setUnread(unread + 1);
-    toastLive(n.title || 'New notification', n.body || '');
+    toastLive((n.notification_type || 'New notification').replace(/[._]/g,' '), n.payload ? JSON.stringify(n.payload) : '');
     playAlert();
     if (panelOpen) loadFeed();
     if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
@@ -166,7 +165,7 @@
     if (panelOpen) await loadFeed();
   });
   wrap.querySelector('.rosca-notify-readall').addEventListener('click', async () => {
-    try { await api('/api/notifications/read-all', {method:'POST'}); await loadFeed(); }
+    try { await api('/api/notifications/read-all', {method:'PATCH'}); await loadFeed(); }
     catch (err) { console.warn('[notifications] mark all read failed', err); }
   });
   list.addEventListener('click', event => {
@@ -195,14 +194,14 @@
         return;
       }
       const registration = await navigator.serviceWorker.ready;
-      const keyData = await api('/api/notifications/vapid-public-key');
+      const keyData = await api('/api/push-subscriptions/vapid-public-key');
       if (!keyData.publicKey) throw new Error('Push is not configured on the server.');
       let subscription = await registration.pushManager.getSubscription();
       if (!subscription) subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: base64UrlToUint8Array(keyData.publicKey)
       });
-      await api('/api/notifications/push/subscribe', {method:'POST', body:subscription.toJSON()});
+      await api('/api/push-subscriptions', {method:'POST', body:subscription.toJSON()});
       enable.textContent = 'Device notifications enabled';
       enable.disabled = true;
       toastLive('Notifications enabled', 'This device is registered for push alerts.');
@@ -229,23 +228,23 @@
   let pollHandle = null;
   async function pollForNewNotifications() {
     try {
-      const data = await api('/api/notifications?limit=20&offset=0');
-      const items = data.notifications || [];
-      const newest = items.reduce((max, n) => Math.max(max, new Date(n.createdAt).getTime() || 0), 0);
+      const data = await api('/api/notifications?limit=20');
+      const items = Array.isArray(data) ? data : [];
+      const newest = items.reduce((max, n) => Math.max(max, new Date(n.created_at).getTime() || 0), 0);
       const fresh = newestNotificationAt
-        ? items.filter(n => (new Date(n.createdAt).getTime() || 0) > newestNotificationAt)
+        ? items.filter(n => (new Date(n.created_at).getTime() || 0) > newestNotificationAt)
         : [];
       render(items);
-      setUnread(data.unread || 0);
+      await refreshCount();
       if (fresh.length) {
         fresh.reverse().forEach(n => {
           if (n.id && seenNotificationIds.has(n.id)) return;
           if (n.id) { seenNotificationIds.add(n.id); if (seenNotificationIds.size > 300) seenNotificationIds.delete(seenNotificationIds.values().next().value); }
-          toastLive(n.title || 'New notification', n.body || '');
+          toastLive((n.notification_type || 'New notification').replace(/[._]/g,' '), n.payload ? JSON.stringify(n.payload) : '');
           playAlert();
           if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
-            navigator.serviceWorker.ready.then(reg => reg.showNotification(n.title || 'ROSCA Thrift', {
-              body: n.body || '', icon: '/icons/icon-192.png', tag: n.id
+            navigator.serviceWorker.ready.then(reg => reg.showNotification((n.notification_type || 'ROSCA Thrift').replace(/[._]/g,' '), {
+              body: n.payload ? JSON.stringify(n.payload) : '', icon: '/icons/icon-192.png', tag: n.id
             })).catch(() => {});
           }
         });

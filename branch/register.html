@@ -283,8 +283,7 @@
 
     <h1>Become a Community Partner Admin</h1>
     <p class="subtitle">
-      Set up your community in two minutes. Once your phone is verified,
-      your application goes to the platform operator for approval.
+      Set up your community in two minutes. Verify your phone, then create your community and activate your Branch Admin account.
     </p>
 
     <form id="branch-register-form" novalidate>
@@ -386,159 +385,27 @@
 <script src="/assets/js/config.js"></script>
 <script src="/assets/js/api.js"></script>
 <script>
-  (function () {
-    'use strict';
-
-    const api = window.ROSCA_API.api;
-    const cfg = window.ROSCA_CONFIG;
-
-    const form = document.getElementById('branch-register-form');
-    const statusEl = document.getElementById('form-status');
-    const submitBtn = document.getElementById('submit-btn');
-    const slugInput = document.getElementById('branch-slug');
-    const slugPreview = document.getElementById('slug-preview');
-
-    const cbTerms = document.getElementById('consent-terms');
-    const cbPrivacy = document.getElementById('consent-privacy');
-    const cbTermsWrap = document.getElementById('consent-terms-wrap');
-    const cbPrivacyWrap = document.getElementById('consent-privacy-wrap');
-
-    // ── Slug preview + auto-format ───────────────────────────────
-    function slugify(s) {
-      return s
-        .toLowerCase()
-        .trim()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '')
-        .slice(0, 50);
-    }
-    slugInput.addEventListener('input', function () {
-      const cleaned = slugify(slugInput.value);
-      slugPreview.textContent = '/join/' + (cleaned || 'your-community');
-    });
-    slugPreview.textContent = '/join/your-community';
-
-    document.getElementById('branch-name').addEventListener('blur', function () {
-      if (!slugInput.value) {
-        const suggested = slugify(this.value);
-        if (suggested) {
-          slugInput.value = suggested;
-          slugPreview.textContent = '/join/' + suggested;
-        }
-      }
-    });
-
-    // ── Consent UI ───────────────────────────────────────────────
-    function syncConsentUI(cb, wrap) {
-      wrap.classList.toggle('is-checked', cb.checked);
-    }
-    cbTerms.addEventListener('change', function () { syncConsentUI(cbTerms, cbTermsWrap); });
-    cbPrivacy.addEventListener('change', function () { syncConsentUI(cbPrivacy, cbPrivacyWrap); });
-
-    // ── Status helpers ───────────────────────────────────────────
-    function setStatus(message, kind) {
-      statusEl.textContent = message;
-      statusEl.className = 'status is-visible status--' + kind;
-    }
-    function clearStatus() {
-      statusEl.className = 'status';
-      statusEl.textContent = '';
-    }
-
-    // ── Submit ───────────────────────────────────────────────────
-    form.addEventListener('submit', async function (e) {
-      e.preventDefault();
-      clearStatus();
-
-      const branchName = document.getElementById('branch-name').value.trim();
-      const branchSlug = slugify(slugInput.value);
-      const branchEmail = document.getElementById('branch-email').value.trim();
-      const branchPhone = document.getElementById('branch-phone').value.trim();
-      const adminName = document.getElementById('admin-name').value.trim();
-      const adminPhone = document.getElementById('admin-phone').value.trim();
-      const adminPassword = document.getElementById('admin-password').value;
-
-      if (branchName.length < 2) return setStatus('Enter a community name.', 'error');
-      if (branchSlug.length < 3) return setStatus('Community slug must be at least 3 characters.', 'error');
-      if (!/^[a-z0-9][a-z0-9-]*[a-z0-9]$/.test(branchSlug)) {
-        return setStatus('Community slug must use lowercase letters, numbers, and dashes only (no leading/trailing dash).', 'error');
-      }
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(branchEmail)) {
-        return setStatus('Enter a valid community contact email.', 'error');
-      }
-      if (adminName.length < 2) return setStatus('Enter your full name.', 'error');
-      if (!/^\+[1-9]\d{6,14}$/.test(adminPhone)) {
-        return setStatus('Your phone must be in E.164 format, e.g. +447912345678.', 'error');
-      }
-      if (adminPassword.length < 10 || !/[0-9]/.test(adminPassword) || !/[^A-Za-z0-9]/.test(adminPassword)) {
-        return setStatus('Password must be at least 10 characters, with one number and one symbol.', 'error');
-      }
-      if (!cbTerms.checked) return setStatus('You must accept the Terms of Service to continue.', 'error');
-      if (!cbPrivacy.checked) return setStatus('You must accept the Privacy Policy to continue.', 'error');
-
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Creating your community…';
-
-      const body = {
-        branch: {
-          slug: branchSlug,
-          name: branchName,
-          contactEmail: branchEmail,
-          ...(branchPhone ? { contactPhone: branchPhone } : {}),
-        },
-        admin: {
-          fullName: adminName,
-          phone: adminPhone,
-          password: adminPassword,
-        },
-        consents: {
-          terms:   { accepted: true, version: cfg.CONSENT_VERSIONS.TERMS },
-          privacy: { accepted: true, version: cfg.CONSENT_VERSIONS.PRIVACY },
-        },
-      };
-
-      try {
-        await api('/api/branches/onboard', { method: 'POST', body });
-
-        setStatus(
-          '✓ Community submitted.\n\n' +
-          'Your application is now pending approval by the platform operator. ' +
-          'Next: verify your phone so we can reach you.\n\n' +
-          'Redirecting to phone verification…',
-          'info'
-        );
-
-        const verifyUrl =
-          '/auth/verify.html?phone=' +
-          encodeURIComponent(adminPhone) +
-          '&next=' +
-          encodeURIComponent('/branch/dashboard.html');
-
-        setTimeout(function () {
-          window.location.href = verifyUrl;
-        }, 2400);
-      } catch (err) {
-        const code = err && err.code;
-        if (code === 'BRANCH_SLUG_TAKEN') {
-          setStatus('That community slug is already taken. Try a different one.', 'error');
-        } else if (code === 'AUTH_PHONE_TAKEN') {
-          setStatus('That phone number is already registered. Try logging in instead.', 'error');
-        } else if (code === 'CONSENT_VERSION_MISMATCH') {
-          setStatus('Consent versions are out of date. Refresh the page and try again.', 'error');
-        } else if (code === 'VALIDATION_ERROR') {
-          const first =
-            err.details && err.details.issues && err.details.issues[0]
-              ? err.details.issues[0].message
-              : '';
-          setStatus('Please check the form.' + (first ? ' — ' + first : ''), 'error');
-        } else {
-          setStatus((err && err.message) || 'Could not create the community. Try again.', 'error');
-        }
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Create my community';
-      }
-    });
-  })();
+(function(){
+ const api=window.ROSCA_API.api,form=document.getElementById('branch-register-form'),status=document.getElementById('form-status'),btn=document.getElementById('submit-btn'),slugInput=document.getElementById('branch-slug'),preview=document.getElementById('slug-preview');
+ const slugify=v=>v.toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,50);
+ slugInput.addEventListener('input',()=>{slugInput.value=slugify(slugInput.value);preview.textContent='/join/'+(slugInput.value||'your-community');});
+ document.getElementById('branch-name').addEventListener('blur',function(){if(!slugInput.value)slugInput.value=slugify(this.value);preview.textContent='/join/'+(slugInput.value||'your-community');});
+ const pw=document.getElementById('admin-password');if(pw){pw.required=false;pw.closest('.form-row').hidden=true;}
+ function message(v,kind){status.textContent=v;status.className='status is-visible status--'+kind;}
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();const name=document.getElementById('branch-name').value.trim(),slug=slugify(slugInput.value),email=document.getElementById('branch-email').value.trim(),adminName=document.getElementById('admin-name').value.trim(),phone=document.getElementById('admin-phone').value.trim();
+  if(name.length<2||slug.length<3)return message('Enter a community name and a valid URL slug.','error');
+  if(!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email))return message('Enter a valid community contact email.','error');
+  if(adminName.length<2)return message('Enter your full name.','error');
+  if(!/^\\+[1-9]\\d{6,14}$/.test(phone))return message('Enter your phone in international format, e.g. +447700900123.','error');
+  if(!document.getElementById('consent-terms').checked||!document.getElementById('consent-privacy').checked)return message('Please accept the Terms and Privacy Policy to continue.','error');
+  btn.disabled=true;btn.textContent='Sending verification code…';
+  try{await api('/api/auth/otp/request',{method:'POST',body:{phone}});
+   const complete='/branch/complete-registration.html?'+new URLSearchParams({branchName:name,slug,name:adminName,email}).toString(); const q=new URLSearchParams({phone,role:'branch-onboard',next:complete});
+   location.href='/auth/verify.html?'+q.toString();
+  }catch(x){message(x.message||'Could not send a verification code.','error');btn.disabled=false;btn.textContent='Create my community';}
+ });
+})();
 </script>
 
 </body>

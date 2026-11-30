@@ -374,7 +374,7 @@
       resendBtn.textContent = 'Sending…';
 
       try {
-        await api('/api/auth/resend-otp', {
+        await api('/api/auth/otp/request', {
           method: 'POST',
           body: { phone: phone },
         });
@@ -410,14 +410,22 @@
       submitBtn.textContent = 'Verifying…';
 
       try {
-        const data = await api('/api/auth/verify-phone', {
+        const data = await api('/api/auth/otp/verify', {
           method: 'POST',
           body: { phone: phone, code: code },
         });
 
-        // data = { user, tokens: { accessToken, refreshToken } }
-        const tokens = data.tokens;
-        window.ROSCA_API.setTokens(tokens.accessToken, tokens.refreshToken);
+        // The current backend returns tokens at the top level.
+        window.ROSCA_API.setTokens(data.accessToken, data.refreshToken);
+        const expectedRole = params.get('role');
+        if (expectedRole === 'admin' && !['BRANCH_ADMIN','SUPER_ADMIN'].includes(data.user.role)) {
+          window.ROSCA_API.clearTokens();
+          throw Object.assign(new Error('This phone is not registered as a community or platform administrator.'), { code:'ROLE_MISMATCH' });
+        }
+        if (expectedRole === 'member' && data.user.role !== 'MEMBER') {
+          window.ROSCA_API.clearTokens();
+          throw Object.assign(new Error('This login is for savers. Please use the community administrator login.'), { code:'ROLE_MISMATCH' });
+        }
 
         setStatus('✓ Phone verified. Redirecting…', 'success');
 
@@ -434,8 +442,10 @@
       } catch (err) {
         // Map known codes to friendly messages
         const code = err && err.code;
-        if (code === 'AUTH_OTP_INVALID') {
+        if (code === 'INVALID_OTP') {
           setStatus('That code is wrong or expired. Check and try again.', 'error');
+        } else if (code === 'ROLE_MISMATCH') {
+          setStatus(err.message, 'error');
         } else if (code === 'RATE_LIMIT_EXCEEDED') {
           setStatus('Too many attempts. Please wait a minute and try again.', 'error');
         } else {

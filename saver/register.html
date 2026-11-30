@@ -319,198 +319,36 @@
 <script src="/assets/js/config.js"></script>
 <script src="/assets/js/api.js"></script>
 <script>
-  (function () {
-    'use strict';
-
-    const api = window.ROSCA_API.api;
-    const cfg = window.ROSCA_CONFIG;
-
-    const params = new URLSearchParams(window.location.search);
-    const branchSlug = params.get('branch');
-    const circleConfigurationId = params.get('configuration');
-    const phoneParam = params.get('phone');
-
-    const form = document.getElementById('register-form');
-    const statusEl = document.getElementById('register-status');
-    const submitBtn = document.getElementById('register-submit');
-    const branchLine = document.getElementById('branch-line');
-    const subtitle = document.getElementById('subtitle');
-    const loginLink = document.getElementById('login-link');
-    const loadingRow = document.getElementById('loading-row');
-    const formWrap = document.getElementById('form-wrap');
-
-    const cbTerms = document.getElementById('consent-terms');
-    const cbPrivacy = document.getElementById('consent-privacy');
-    const cbTermsWrap = document.getElementById('consent-terms-wrap');
-    const cbPrivacyWrap = document.getElementById('consent-privacy-wrap');
-
-    // ── Hard block: no slug in the URL ───────────────────────────
-    if (!branchSlug) {
-      loadingRow.style.display = 'none';
-      formWrap.classList.add('is-ready');
-      subtitle.textContent = 'This registration link is missing a branch.';
-      statusEl.textContent =
-        "Open the branch landing page you were given and click Register there. " +
-        "If you don't have the link, contact your community partner admin.";
-      statusEl.className = 'status is-visible status--error';
-      submitBtn.disabled = true;
-      return;
-    }
-
-    // ── Fetch the branch and render its real name ────────────────
-    (async function loadBranch() {
-      try {
-        const branch = await api('/api/branches/' + encodeURIComponent(branchSlug) + '/public');
-
-        const displayName = branch.name || branchSlug;
-
-        document.title = 'Create your account — ' + displayName + ' — ROSCA Thrift & Savings';
-        branchLine.style.display = 'block';
-        branchLine.textContent = 'Joining ' + displayName;
-
-        loginLink.href = '/join/index.html?branch=' + encodeURIComponent(branchSlug);
-        document.getElementById('community-terms-link').href = '/join/terms.html?branch=' + encodeURIComponent(branchSlug);
-        document.getElementById('community-privacy-link').href = '/join/privacy.html?branch=' + encodeURIComponent(branchSlug);
-        document.getElementById('community-terminology-link').href = '/join/terminology.html?branch=' + encodeURIComponent(branchSlug);
-        document.getElementById('community-doc-links').style.display = 'block';
-
-        // Show the form
-        loadingRow.style.display = 'none';
-        formWrap.classList.add('is-ready');
-
-        if (phoneParam) {
-          document.getElementById('phone').value = phoneParam;
-        }
-      } catch (err) {
-        loadingRow.style.display = 'none';
-        formWrap.classList.add('is-ready');
-
-        const code = err && err.code;
-        subtitle.textContent = 'This community is not available.';
-        if (code === 'NOT_FOUND') {
-          statusEl.textContent =
-            'This community does not exist. Check the link you were given, ' +
-            'or contact your community partner admin.';
-        } else if (code === 'BRANCH_NOT_ACTIVE') {
-          statusEl.textContent =
-            'This community is not currently accepting new members.';
-        } else if (code === 'BRANCH_NOT_APPROVED') {
-          statusEl.textContent =
-            'This community has not been approved by the platform yet. ' +
-            'Check back soon.';
-        } else {
-          statusEl.textContent =
-            'We could not load this community. Check your connection and try again.';
-        }
-        statusEl.className = 'status is-visible status--error';
-        submitBtn.disabled = true;
-      }
-    })();
-
-    // ── Consent UI feedback ──────────────────────────────────────
-    function syncConsentUI(cb, wrap) {
-      wrap.classList.toggle('is-checked', cb.checked);
-    }
-    cbTerms.addEventListener('change', function () { syncConsentUI(cbTerms, cbTermsWrap); });
-    cbPrivacy.addEventListener('change', function () { syncConsentUI(cbPrivacy, cbPrivacyWrap); });
-
-    // ── Status helpers ───────────────────────────────────────────
-    function setStatus(message, kind) {
-      statusEl.textContent = message;
-      statusEl.className = 'status is-visible status--' + kind;
-    }
-    function clearStatus() {
-      statusEl.className = 'status';
-      statusEl.textContent = '';
-    }
-
-    // ── Submit ───────────────────────────────────────────────────
-    form.addEventListener('submit', async function (e) {
-      e.preventDefault();
-      clearStatus();
-
-      const fullName = document.getElementById('fullName').value.trim();
-      const phone = document.getElementById('phone').value.trim();
-      const password = document.getElementById('password').value;
-
-      if (fullName.length < 2) {
-        return setStatus('Enter your full name (at least 2 characters).', 'error');
-      }
-      if (!/^\+[1-9]\d{6,14}$/.test(phone)) {
-        return setStatus('Phone must be in E.164 format, e.g. +447912345678.', 'error');
-      }
-      if (password.length < 10 || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
-        return setStatus('Password must be at least 10 characters, with one number and one symbol.', 'error');
-      }
-      if (!cbTerms.checked) {
-        return setStatus('You must accept the Terms of Service to continue.', 'error');
-      }
-      if (!cbPrivacy.checked) {
-        return setStatus('You must accept the Privacy Policy to continue.', 'error');
-      }
-
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Creating your account…';
-
-      try {
-        await api('/api/auth/register', {
-          method: 'POST',
-          body: {
-            phone: phone,
-            password: password,
-            fullName: fullName,
-            branchSlug: branchSlug,
-            circleConfigurationId: circleConfigurationId || undefined,
-            consents: {
-              terms: {
-                accepted: true,
-                version: cfg.CONSENT_VERSIONS.TERMS,
-              },
-              privacy: {
-                accepted: true,
-                version: cfg.CONSENT_VERSIONS.PRIVACY,
-              },
-            },
-          },
-        });
-
-        setStatus('✓ Account created. Redirecting to verify your phone…', 'info');
-
-        const verifyUrl =
-          '/auth/verify.html?phone=' +
-          encodeURIComponent(phone) +
-          '&branch=' +
-          encodeURIComponent(branchSlug) +
-          '&next=' +
-          encodeURIComponent('/saver/dashboard.html?branch=' + encodeURIComponent(branchSlug));
-
-        setTimeout(function () {
-          window.location.href = verifyUrl;
-        }, 800);
-      } catch (err) {
-        const code = err && err.code;
-        if (code === 'AUTH_PHONE_TAKEN') {
-          setStatus('That phone number is already registered. Try logging in instead.', 'error');
-        } else if (code === 'VALIDATION_ERROR') {
-          const first =
-            err.details && err.details.issues && err.details.issues[0]
-              ? err.details.issues[0].message
-              : '';
-          setStatus('Please check the form.' + (first ? ' — ' + first : ''), 'error');
-        } else if (code === 'CONSENT_VERSION_MISMATCH') {
-          setStatus('The consent versions are out of date on the site. Refresh and try again.', 'error');
-        } else if (code === 'AUTH_BRANCH_NOT_FOUND') {
-          setStatus('This community does not exist. Check the link you were given.', 'error');
-        } else if (code === 'AUTH_BRANCH_NOT_ACTIVE') {
-          setStatus('This community is not currently accepting new members.', 'error');
-        } else {
-          setStatus((err && err.message) || 'Registration failed. Please try again.', 'error');
-        }
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Create my account';
-      }
-    });
-  })();
+(function(){
+ const api=window.ROSCA_API.api,params=new URLSearchParams(location.search),slug=params.get('branch'),configId=params.get('configuration'),form=document.getElementById('register-form'),status=document.getElementById('register-status'),btn=document.getElementById('register-submit'),pw=document.getElementById('password');
+ if(pw){pw.required=false;pw.closest('.form-row').hidden=true;}
+ const login=document.getElementById('login-link');if(slug&&login)login.href='/join/index.html?branch='+encodeURIComponent(slug);
+ let branchId=null;
+ function message(v,k){status.textContent=v;status.className='status is-visible status--'+k;}
+ if(!slug){message('Open the registration link from your community landing page.','error');btn.disabled=true;return;}
+ api('/api/branches/'+encodeURIComponent(slug)+'/public').then(branch=>{
+   branchId=branch.id;document.title='Join '+branch.name+' — ROSCA Thrift';
+   document.getElementById('branch-line').textContent='Joining '+branch.name;
+   document.getElementById('branch-line').style.display='block';
+   document.getElementById('community-terms-link').href='/join/terms.html?branch='+encodeURIComponent(slug);
+   document.getElementById('community-privacy-link').href='/join/privacy.html?branch='+encodeURIComponent(slug);
+   document.getElementById('community-terminology-link').href='/join/terminology.html?branch='+encodeURIComponent(slug);
+   document.getElementById('community-doc-links').style.display='block';
+   if(!configId){message('Return to your community page and select a circle before registering.','error');btn.disabled=true;}
+   document.getElementById('loading-row').style.display='none';document.getElementById('form-wrap').classList.add('is-ready');
+ }).catch(x=>{message(x.message||'This community is unavailable.','error');btn.disabled=true;document.getElementById('loading-row').style.display='none';document.getElementById('form-wrap').classList.add('is-ready');});
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();const fullName=document.getElementById('fullName').value.trim(),phone=document.getElementById('phone').value.trim();
+  if(fullName.length<2)return message('Enter your full name.','error');
+  if(!/^\\+[1-9]\\d{6,14}$/.test(phone))return message('Enter your phone in international format, e.g. +447700900123.','error');
+  if(!document.getElementById('consent-terms').checked||!document.getElementById('consent-privacy').checked)return message('Please accept the Terms and Privacy Policy to continue.','error');
+  btn.disabled=true;btn.textContent='Sending verification code…';
+  try{await api('/api/auth/otp/request',{method:'POST',body:{phone}});
+    const complete='/saver/complete-registration.html?'+new URLSearchParams({name:fullName,configuration:configId,branch:slug,branchId:branchId||''}).toString(); const q=new URLSearchParams({phone,role:'member',branch:slug,next:complete});
+    location.href='/auth/verify.html?'+q.toString();
+  }catch(x){message(x.message||'Could not send a verification code.','error');btn.disabled=false;btn.textContent='Create my account';}
+ });
+})();
 </script>
 
 </body>

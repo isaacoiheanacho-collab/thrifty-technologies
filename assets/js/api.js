@@ -152,7 +152,7 @@
           return 'SERVER_ERROR';
         }
 
-        setTokens(json.data.tokens.accessToken, json.data.tokens.refreshToken);
+        setTokens(json.data.accessToken, json.data.refreshToken);
         return true;
       } catch (err) {
         // Network throw = offline, or the app was just woken from a

@@ -660,7 +660,7 @@
             <span class="stat-label">Collection schedules</span>
           </div>
           <div class="stat-item">
-            <span class="stat-value">1.5%</span>
+            <span class="stat-value">Configurable</span>
             <span class="stat-label">Platform maintenance fee</span>
           </div>
           <div class="stat-item">
@@ -967,7 +967,7 @@
           <div style="font-weight: 700; margin-bottom: 16px; color: #fff;">Join thousands of members already saving together</div>
           <div class="pricing-row"><span>Interest rate</span><span>0%</span></div>
           <div class="pricing-row"><span>Platform fee on contributions</span><span>None</span></div>
-          <div class="pricing-row highlight"><span>Platform maintenance fee (per payout)</span><span>1.5% of adjusted payout</span></div>
+          <div class="pricing-row highlight"><span>Platform maintenance fee (per payout)</span><span>The rate saved on each circle configuration</span></div>
           <p style="font-size: 12px; color: #8e9196; line-height: 1.6; margin-top: 12px;">The maintenance fee supports the hosting, software and database infrastructure, security, backups, monitoring, maintenance, updates and third-party technology services needed to operate the application. It is separate from bank charges.</p>
           <div class="pricing-row"><span>KYC required</span><span>Yes — via community partner</span></div>
           <div class="pricing-row"><span>Available on</span><span>Web &amp; Mobile</span></div>
@@ -992,7 +992,7 @@
           <a href="/terminology.html">Terminology</a>
           <a href="/branch/register.html">Become a branch admin</a>
           <a href="/tvc.html">TVC Schedule</a>
-          <a href="/dashboard.html">Dashboard</a>
+          <a href="/branch/dashboard.html">Dashboard</a>
           <a href="https://thriftysandbox.vercel.app/" target="_blank" rel="noopener noreferrer">FREE Sandbox Trial</a>
         </div>
       </div>
@@ -1172,93 +1172,23 @@
     }
     window.addEventListener('resize', syncLoginVisualViewport);
 
-    // ── Login submit ────────────────────────────────────────────
-    function setLoginStatus(message, kind) {
-      loginStatus.textContent = message;
-      loginStatus.className = 'form-status is-visible form-status--' + kind;
-    }
-    function clearLoginStatus() {
-      loginStatus.className = 'form-status';
-      loginStatus.textContent = '';
-    }
-
+    // ── OTP login ───────────────────────────────────────────
+    const passwordRow = document.getElementById('login-password')?.closest('.form-row');
+    if (passwordRow) passwordRow.hidden = true;
+    const loginHint = document.querySelector('.login-dropdown__subtitle');
+    if (loginHint) loginHint.textContent = 'Enter your phone number and we will send a one-time verification code.';
     loginForm.addEventListener('submit', async function (e) {
-      e.preventDefault();
-      clearLoginStatus();
-
+      e.preventDefault(); clearLoginStatus();
       const phone = phoneInput.value.trim();
-      const password = document.getElementById('login-password').value;
-
-      if (!/^\+[1-9]\d{6,14}$/.test(phone)) {
-        return setLoginStatus('Phone must be in E.164 format, e.g. +447912345678.', 'error');
-      }
-      if (!password) {
-        return setLoginStatus('Password is required.', 'error');
-      }
-
-      loginSubmit.disabled = true;
-      loginSubmit.textContent = 'Logging in…';
-
+      if (!/^\\+[1-9]\\d{6,14}$/.test(phone)) return setLoginStatus('Phone must be in international format, e.g. +447700900123.', 'error');
+      loginSubmit.disabled = true; loginSubmit.textContent = 'Sending code…';
       try {
-        const data = await api('/api/auth/login', {
-          method: 'POST',
-          body: { phone: phone, password: password },
-        });
-
-        const role = data.user.role;
-
-        // ────────────────────────────────────────────────────
-        // INTENTIONAL LOGOUT — user logged in successfully but
-        // with a role that doesn't belong on this landing page
-        // (i.e. a SAVER tried to use the admin login form).
-        // Wiping the freshly-issued tokens prevents a half-
-        // logged-in state. This is NOT a session-destroying bug.
-        // ────────────────────────────────────────────────────
-        if (role !== 'BRANCH_ADMIN' && role !== 'SUPER_ADMIN') {
-          window.ROSCA_API.clearTokens();
-          return setLoginStatus(
-            'This login is for community admins and the platform operator. ' +
-            'If you are a co-saver, please log in from your community page.',
-            'error'
-          );
-        }
-
-        window.ROSCA_API.setTokens(data.tokens.accessToken, data.tokens.refreshToken);
-        setLoginStatus('✓ Logged in. Redirecting…', 'success');
-
-        setTimeout(function () {
-          window.location.href = homeForRole(role);
-        }, 700);
+        await api('/api/auth/otp/request', { method: 'POST', body: { phone } });
+        setLoginStatus('Verification code sent. Opening verification…', 'success');
+        setTimeout(() => { window.location.href = '/auth/verify.html?phone=' + encodeURIComponent(phone) + '&role=admin'; }, 450);
       } catch (err) {
-        const code = err && err.code;
-
-        // Network failures do NOT invalidate the user's existing session.
-        if (code === 'NETWORK_ERROR') {
-          showNetworkBanner();
-          setLoginStatus('Network issue — please check your connection and try again.', 'error');
-          loginSubmit.disabled = false;
-          loginSubmit.textContent = 'Log in';
-          return;
-        }
-
-        if (code === 'AUTH_INVALID_CREDENTIALS') {
-          setLoginStatus('Invalid phone or password. Try again.', 'error');
-        } else if (code === 'AUTH_ACCOUNT_SUSPENDED') {
-          setLoginStatus('This account is suspended. Contact support.', 'error');
-        } else if (code === 'AUTH_PHONE_NOT_VERIFIED') {
-          setLoginStatus('Your phone is not verified yet. Redirecting…', 'info');
-          setTimeout(function () {
-            window.location.href =
-              '/auth/verify.html?phone=' + encodeURIComponent(phone) +
-              '&next=' + encodeURIComponent('/partner/dashboard.html');
-          }, 1500);
-        } else if (code === 'RATE_LIMIT_EXCEEDED') {
-          setLoginStatus('Too many attempts. Please wait a minute and try again.', 'error');
-        } else {
-          setLoginStatus((err && err.message) || 'Login failed. Please try again.', 'error');
-        }
-        loginSubmit.disabled = false;
-        loginSubmit.textContent = 'Log in';
+        setLoginStatus(err.message || 'Could not send a verification code.', 'error');
+        loginSubmit.disabled = false; loginSubmit.textContent = 'Log in';
       }
     });
 
