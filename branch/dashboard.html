@@ -1841,7 +1841,8 @@ footer a:hover { color: var(--g); }
         document.getElementById('overview-user-name').textContent = user.fullName.split(' ')[0];
 
         try {
-          const kyc = await api('/api/kyc/me');
+          const kycResponse = await api('/api/kyc/me');
+          const kyc = Array.isArray(kycResponse) ? kycResponse[0] : kycResponse;
           if (kyc && kyc.selfieUrl) {
             state.user.selfieUrl = kyc.selfieUrl;
             document.getElementById('topbar-avatar').innerHTML = '<img src="' + kyc.selfieUrl + '" style="width:100%;height:100%;object-fit:cover;" />';
@@ -2258,7 +2259,8 @@ footer a:hover { color: var(--g); }
           (b.onboardingStatus && b.onboardingStatus !== 'APPROVED') ? 'flex' : 'none';
 
         try {
-          const kyc = await api('/api/kyc/me');
+          const kycResponse = await api('/api/kyc/me');
+          const kyc = Array.isArray(kycResponse) ? kycResponse[0] : kycResponse;
           if (kyc && kyc.status === 'APPROVED') {
             document.getElementById('approved-pool-card').style.display = 'block';
             document.getElementById('view-pool-holder').value = kyc.accountName || kyc.legalName || '—';
@@ -2306,7 +2308,8 @@ footer a:hover { color: var(--g); }
       submitBtn.textContent = 'Checking verification status…';
 
       try {
-        const kyc = await api('/api/kyc/me');
+        const kycResponse = await api('/api/kyc/me');
+          const kyc = Array.isArray(kycResponse) ? kycResponse[0] : kycResponse;
         adminKycStatus = String((kyc && kyc.status) || 'NOT_SUBMITTED').trim().toUpperCase();
         const communityName = (kyc && kyc.accountName) || '';
         // Both read-only fields show the community name saved at registration.
