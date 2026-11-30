@@ -3088,15 +3088,15 @@ footer a:hover { color: var(--g); }
       button.disabled = true;
       status.textContent = 'Creating configuration…';
       try {
-        await api('/api/branch-admin/circle-configurations', {
+        await api('/api/circle-configurations', {
           method: 'POST',
           body: {
+            branchId: state.user.branchId,
             name: document.getElementById('circle-config-name').value.trim(),
-            contributionAmountPence: String(Math.round(amount * 100)),
-            contributionFrequency: frequency,
-            memberCapacity: Number(document.getElementById('circle-config-members').value),
-            contributionWindowDays: windowDays,
-            cycleDurationDays: durationDays
+            contributionAmountPence: Math.round(amount * 100),
+            frequency: String(frequency).toLowerCase(),
+            capacity: Number(document.getElementById('circle-config-members').value),
+            publicJoinEnabled: true
           }
         });
         status.textContent = 'Configuration created. Its tenants will be generated automatically as co-savers join.';
