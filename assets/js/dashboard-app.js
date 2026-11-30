@@ -62,7 +62,7 @@
     // The branch slug is the stable public address used by the saver joining journey.
     const publicSlug=state.branch.slug;
     const publicUrl=publicSlug ? new URL('/join/'+encodeURIComponent(publicSlug),window.location.origin).toString() : '';
-    if($('branch-public-slug')) $('branch-public-slug').textContent=publicSlug ? 'Community address: /join/'+publicSlug : 'A public address has not been assigned yet.';
+    if($('branch-public-slug')) $('branch-public-slug').textContent=publicSlug ? 'Community address: /join/'+publicSlug+' · '+(state.branch.status==='active'?'Public page is live':'Branch status: '+String(state.branch.status||'pending')+' — public joining becomes available after platform approval') : 'A public address has not been assigned yet.';
     if($('branch-public-url')) $('branch-public-url').value=publicUrl;
     if($('open-branch-public-url')) { $('open-branch-public-url').href=publicUrl || '#'; $('open-branch-public-url').hidden=!publicUrl; }
     if($('copy-branch-public-url')) $('copy-branch-public-url').onclick=async()=>{
