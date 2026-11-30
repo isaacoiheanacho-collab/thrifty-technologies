@@ -626,7 +626,16 @@ footer a:hover { color: var(--g); }
       <section class="section" id="section-tenant">
         <div class="page-header">
           <h1>Circle Status</h1>
-          <p>See how your co-savers are doing.</p>
+          <p>See your membership history and how your co-savers are doing.</p>
+        </div>
+        <div class="card" style="margin-bottom:20px;">
+          <div class="card__title">My Circle Memberships</div>
+          <div class="table-wrap">
+            <table class="table" id="membership-history-table">
+              <thead><tr><th>Community</th><th>Circle</th><th>Tenure</th><th>Position</th><th>Circle Status</th><th>Verification</th></tr></thead>
+              <tbody><tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted);">Loading memberships…</td></tr></tbody>
+            </table>
+          </div>
         </div>
         <div class="table-wrap">
           <table class="table" id="tenant-table">
