@@ -890,6 +890,25 @@
             </div>
           </div>
         </form>
+
+        <div class="card" style="max-width: 600px; margin-top: 24px;">
+          <div class="card__title">Platform Maintenance Fee Policy</div>
+          <p style="color: var(--muted); font-size: 13px; margin-bottom: 16px;">
+            Set the fee applied to newly created circle configurations. Existing circles retain the fee they started with.
+          </p>
+          <div class="form-row">
+            <label class="form-label" for="platform-maintenance-fee-percent">Maintenance fee (%)</label>
+            <input class="form-input" type="number" id="platform-maintenance-fee-percent" min="0" max="100" step="0.01" required />
+          </div>
+          <div class="form-row">
+            <label class="form-label" for="platform-maintenance-fee-reason">Reason for change</label>
+            <input class="form-input" type="text" id="platform-maintenance-fee-reason" minlength="5" maxlength="500" placeholder="Explain why the policy is changing" />
+          </div>
+          <p id="platform-maintenance-fee-current" style="color: var(--muted); font-size: 13px;"></p>
+          <div style="display:flex;justify-content:flex-end;margin-top:16px;">
+            <button type="button" class="btn btn--primary" id="platform-maintenance-fee-save">Save fee policy</button>
+          </div>
+        </div>
       </section>
 
       <!-- ═══ ANALYTICS ═══ -->
@@ -2183,7 +2202,42 @@
 
     let originalMaData = null;
 
+
+    async function loadMaintenanceFeePolicy() {
+      try {
+        const policy = await api('/api/platform-settings/maintenance-fee');
+        document.getElementById('platform-maintenance-fee-percent').value = Number(policy.maintenanceFeeBps || 0) / 100;
+        document.getElementById('platform-maintenance-fee-current').textContent =
+          'Current policy: ' + (Number(policy.maintenanceFeeBps || 0) / 100).toFixed(2) + '%';
+      } catch (err) {
+        console.error('Failed to load platform maintenance fee policy', err);
+      }
+    }
+    document.getElementById('platform-maintenance-fee-save').addEventListener('click', async function() {
+      const button = this;
+      const percent = Number(document.getElementById('platform-maintenance-fee-percent').value);
+      const reason = document.getElementById('platform-maintenance-fee-reason').value.trim();
+      if (!Number.isFinite(percent) || percent < 0 || percent > 100 || reason.length < 5) {
+        toast('Enter a valid fee percentage and a reason of at least 5 characters.', 'error');
+        return;
+      }
+      button.disabled = true;
+      try {
+        const updated = await api('/api/platform-settings/maintenance-fee', {
+          method: 'PATCH',
+          body: { maintenanceFeeBps: Math.round(percent * 100), reason }
+        });
+        document.getElementById('platform-maintenance-fee-current').textContent =
+          'Current policy: ' + (Number(updated.maintenanceFeeBps) / 100).toFixed(2) + '%';
+        document.getElementById('platform-maintenance-fee-reason').value = '';
+        toast('Platform maintenance fee policy updated. Existing circles are unchanged.', 'success');
+      } catch (err) {
+        toast('Could not update fee policy: ' + (err.message || 'Unknown error'), 'error');
+      } finally { button.disabled = false; }
+    });
+
     async function loadPlatformSettings() {
+      loadMaintenanceFeePolicy();
       try {
         const account = await api('/api/super-admin/maintenance-account');
         if (account) {
