@@ -27,6 +27,8 @@
     catch(e){ toast('Could not load your account: '+e.message,true); return; }
     if(state.user.role!==role && !(role==='MEMBER' && state.user.role==='MEMBER')) { location.href=window.ROSCA_API.homeForRole(state.user.role); return; }
     const name=$('account-name'); if(name) name.textContent=state.user.fullName||state.user.phone;
+    if($('profile-name'))$('profile-name').value=state.user.fullName||'';
+    if($('profile-email'))$('profile-email').value=state.user.email||'';
     document.querySelectorAll('[data-logout]').forEach(b=>b.addEventListener('click',logout));
     document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
     const refresh=$('refresh'); if(refresh) refresh.addEventListener('click',()=>showView(currentView()));
@@ -90,12 +92,13 @@
     }
     if(view==='payouts'){
       state.payouts=await api('/api/branch-admin/operations/payouts?branchId='+state.branch.id+'&limit=100');
-      $('payout-table').innerHTML=table(['Recipient','Position','Gross','TVC','Fee','Net','Status','Actions'],state.payouts.map(p=>{
+      $('payout-table').innerHTML=table(['Recipient','Position','Gross','TVC','Fee','Net','Status','Actions','Receipt'],state.payouts.map(p=>{
         let actions='';
         if(['pending','failed','reversed'].includes(p.status)) actions='<button class="small" data-payout="'+esc(p.id)+'" data-status="approved">Approve</button>';
         if(p.status==='approved') actions='<button class="small" data-payout="'+esc(p.id)+'" data-status="paid">Mark paid</button> <button class="small danger" data-payout="'+esc(p.id)+'" data-status="failed">Failed</button>';
-        return row([esc(p.full_name),p.collection_position,money(p.gross_pool_pence),money(p.tvc_adjustment_pence),money(p.platform_fee_pence),money(p.net_payout_pence),status(p.status),actions]);
+        return row([esc(p.full_name),p.collection_position,money(p.gross_pool_pence),money(p.tvc_adjustment_pence),money(p.platform_fee_pence),money(p.net_payout_pence),status(p.status),actions,p.payout_id?'<button class="small" data-receipts="payout" data-id="'+esc(p.payout_id)+'">Receipt</button>':'—']);
       }));
+      $('receipt-record').innerHTML='<option value="">Select paid payout</option>'+state.payouts.filter(p=>p.payout_id).map(p=>'<option value="payout:'+esc(p.payout_id)+'">Position '+p.collection_position+' · '+money(p.net_payout_pence)+'</option>').join('');
       $('payout-tenant').innerHTML=state.tenants.map(t=>'<option value="'+esc(t.id)+'">#'+t.tenant_sequence+' · '+esc(t.configuration_name)+'</option>').join('');
     }
     if(view==='configurations'){

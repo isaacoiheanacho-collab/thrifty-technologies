@@ -20,7 +20,7 @@ self.addEventListener('push', (event) => {
     icon: '/icons/icon-192.png',
     badge: '/icons/icon-192.png',
     tag: payload.id ? String(payload.id) : ('rosca-' + Date.now() + '-' + Math.random().toString(36).slice(2)),
-    data: { url: payload.url || '/notifications' },
+    data: { url: payload.url || '/saver/dashboard.html' },
     renotify: true,
     silent: false,
     vibrate: [150, 80, 150]
