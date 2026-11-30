@@ -1870,7 +1870,7 @@
       const tbody = document.querySelector('#tenants-table tbody');
       tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--muted);">Loading…</td></tr>';
       try {
-        const result = await api('/api/super-admin/tenants/all');
+        const result = await api('/api/super-admin/tenants?limit=100');
         const tenants = result || [];
         if (!tenants.length) {
           tbody.innerHTML = '<tr><td colspan="8"><div class="empty"><h3>No tenants yet</h3></div></td></tr>';
