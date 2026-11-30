@@ -57,8 +57,8 @@
   // If the backend bumps these, the frontend MUST match, or registration
   // and onboarding will be rejected with CONSENT_VERSION_MISMATCH.
   const CONSENT_VERSIONS = {
-    TERMS: '1.0.0',
-    PRIVACY: '1.0.0',
+    TERMS: '2026-11',
+    PRIVACY: '2026-11',
   };
 
   // ── Public API ────────────────────────────────────────────────
