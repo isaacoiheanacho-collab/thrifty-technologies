@@ -1422,7 +1422,7 @@
       
       try {
         const result = await api('/api/super-admin/branches?limit=100');
-        let branches = result.branches || [];
+        let branches = Array.isArray(result) ? result : (result.branches || []);
 
         if (filter === 'ONBOARDING_PENDING') {
           branches = branches.filter(b => b.onboardingStatus === 'PENDING');
