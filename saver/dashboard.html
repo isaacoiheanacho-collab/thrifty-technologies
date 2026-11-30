@@ -1670,7 +1670,8 @@ footer a:hover { color: var(--g); }
         // Extract Cycle from the Reference (e.g. INdbe499040101 -> Cycle 1)
         // Format: IN + tenantId(6) + slot(2) + tenure(2) + cycle(2)
         const extractCycle = (ref) => {
-          if (!ref || ref.length < 13) return null;
+          if (ref && typeof ref === 'object' && Number(ref.cycle)) return Number(ref.cycle);
+          if (!ref || typeof ref !== 'string' || ref.length < 13) return null;
           return parseInt(ref.slice(-2), 10);
         };
 
@@ -1678,8 +1679,8 @@ footer a:hover { color: var(--g); }
         const cycleSelect = document.getElementById('ledger-cycle-filter');
         if (cycleSelect.options.length === 1) {
           const cycles = [...new Set([
-            ...entries.map(e => extractCycle(e.reference)),
-            ...receipts.map(r => extractCycle(r.intentReference || r.payoutReference))
+            ...entries.map(e => extractCycle(e)),
+            ...receipts.map(r => extractCycle(r) || extractCycle(r.intentReference || r.payoutReference))
           ].filter(c => c != null))].sort((a, b) => a - b);
 
           cycles.forEach(c => {
@@ -1710,13 +1711,14 @@ footer a:hover { color: var(--g); }
 
       // Helper to extract cycle from reference string
       const extractCycle = (ref) => {
-        if (!ref || ref.length < 13) return null;
+        if (ref && typeof ref === 'object' && Number(ref.cycle)) return Number(ref.cycle);
+        if (!ref || typeof ref !== 'string' || ref.length < 13) return null;
         return parseInt(ref.slice(-2), 10);
       };
 
       // Filter entries
       const filteredEntries = ledgerState.entries.filter(e => {
-        if (cycleFilter && String(extractCycle(e.reference)) !== String(cycleFilter)) return false;
+        if (cycleFilter && String(extractCycle(e)) !== String(cycleFilter)) return false;
         if (refFilter && !(e.reference || '').toLowerCase().includes(refFilter)) return false;
         return true;
       });
@@ -1751,7 +1753,7 @@ footer a:hover { color: var(--g); }
 
       // Filter receipts
       const filteredReceipts = ledgerState.receipts.filter(r => {
-        const receiptCycle = extractCycle(r.intentReference || r.payoutReference);
+        const receiptCycle = extractCycle(r) || extractCycle(r.intentReference || r.payoutReference);
         if (cycleFilter && String(receiptCycle) !== String(cycleFilter)) return false;
         if (refFilter) {
           const haystack = [
