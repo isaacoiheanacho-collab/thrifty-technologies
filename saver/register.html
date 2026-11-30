@@ -321,7 +321,7 @@
 <script>
 (function(){
  const api=window.ROSCA_API.api,params=new URLSearchParams(location.search),slug=params.get('branch'),configId=params.get('configuration'),form=document.getElementById('register-form'),status=document.getElementById('register-status'),btn=document.getElementById('register-submit'),pw=document.getElementById('password');
- if(pw){pw.required=false;pw.closest('.form-row').hidden=true;}
+ 
  const login=document.getElementById('login-link');if(slug&&login)login.href='/join/index.html?branch='+encodeURIComponent(slug);
  let branchId=null;
  function message(v,k){status.textContent=v;status.className='status is-visible status--'+k;}
@@ -338,12 +338,12 @@
    document.getElementById('loading-row').style.display='none';document.getElementById('form-wrap').classList.add('is-ready');
  }).catch(x=>{message(x.message||'This community is unavailable.','error');btn.disabled=true;document.getElementById('loading-row').style.display='none';document.getElementById('form-wrap').classList.add('is-ready');});
  form.addEventListener('submit',async e=>{
-  e.preventDefault();const fullName=document.getElementById('fullName').value.trim(),phone=document.getElementById('phone').value.trim();
+  e.preventDefault();const fullName=document.getElementById('fullName').value.trim(),phone=document.getElementById('phone').value.trim(),password=pw.value;
   if(fullName.length<2)return message('Enter your full name.','error');
   if(!/^\+[1-9]\d{6,14}$/.test(phone))return message('Enter your phone in international format, e.g. +447700900123.','error');
   if(!document.getElementById('consent-terms').checked||!document.getElementById('consent-privacy').checked)return message('Please accept the Terms and Privacy Policy to continue.','error');
   btn.disabled=true;btn.textContent='Sending verification code…';
-  try{await api('/api/auth/otp/request',{method:'POST',body:{phone}});
+  try{sessionStorage.setItem('rosca_registration_password',password);sessionStorage.setItem('rosca_registration_phone',phone);await api('/api/auth/otp/request',{method:'POST',body:{phone,purpose:'phone_verification'}});
     const complete='/saver/complete-registration.html?'+new URLSearchParams({name:fullName,configuration:configId,branch:slug,branchId:branchId||''}).toString(); const q=new URLSearchParams({phone,role:'member',branch:slug,next:complete});
     location.href='/auth/verify.html?'+q.toString();
   }catch(x){message(x.message||'Could not send a verification code.','error');btn.disabled=false;btn.textContent='Create my account';}
