@@ -2764,27 +2764,17 @@ footer a:hover { color: var(--g); }
           }
           let feeHtml = '—';
           let actionHtml = '';
-          if (p.feeIntent) {
-            if (p.feeIntent.state === 'PENDING') {
-              feeHtml = `<span style="color: #d97706; font-weight: 600;">£${p.feeIntent.amountGbp} (Unpaid)</span>`;
-              actionHtml = isDue ? `<button class="btn btn--primary btn--sm" data-pay-fee="${p.feeIntent.id}" data-fee-amount="${p.feeIntent.amountPence}" data-fee-ref="${p.feeIntent.reference}" data-payout-ref="${p.reference}">Pay Fee</button>` : `<span style="font-size: 12px; color: var(--muted);">Not due yet</span>`;
-            } else if (p.feeIntent.state === 'RECEIPT_UPLOADED') {
-              feeHtml = `<span style="color: var(--g); font-weight: 600;">£${p.feeIntent.amountGbp} (Pending Review)</span>`;
-              actionHtml = `<span class="badge badge--info">Awaiting Super Admin</span>`;
-            } else if (p.feeIntent.state === 'CONFIRMED') {
-              feeHtml = `<span style="color: var(--g); font-weight: 600;">£${p.feeIntent.amountGbp} (Paid)</span>`;
-              if (p.state === 'PENDING' || p.state === 'FEE_PAID') actionHtml = `<button class="btn btn--primary btn--sm" data-payout-receipt="${p.id}">Upload Payout Receipt</button>`;
-            }
-          }
+          feeHtml = Number(p.platformFeePence || 0) > 0
+            ? '<span style="color: var(--muted); font-weight: 600;">£' + (Number(p.platformFeePence) / 100).toFixed(2) + ' (withheld)</span>'
+            : '—';
+          if (p.state === 'PENDING') actionHtml = `<button class="btn btn--primary btn--sm" data-payout-approve="${p.id}">Approve Payout</button>`;
+          else if (p.state === 'APPROVED') actionHtml = `<button class="btn btn--primary btn--sm" data-payout-receipt="${p.id}">Upload Payout Receipt</button>`;
           if (p.state === 'RECEIPT_UPLOADED') actionHtml = `<button class="btn btn--success btn--sm" data-payout-confirm="${p.id}">Confirm Payout</button>`;
           else if (p.state === 'CONFIRMED') {
-            const feeReceiptLink = p.feeReceiptUrl
-              ? `<a class="btn btn--ghost btn--sm" href="${escapeHtml(p.feeReceiptUrl)}" target="_blank" rel="noopener">Fee Receipt</a>`
-              : '<span style="font-size:12px;color:var(--muted);">Fee receipt unavailable</span>';
             const payoutReceiptLink = p.payoutReceiptUrl
-              ? `<a class="btn btn--ghost btn--sm" href="${escapeHtml(p.payoutReceiptUrl)}" target="_blank" rel="noopener">Pool Payout Receipt</a>`
-              : '<span style="font-size:12px;color:var(--muted);">Pool receipt unavailable</span>';
-            actionHtml = `<div class="payout-receipt-actions">${feeReceiptLink}${payoutReceiptLink}</div>`;
+              ? `<a class="btn btn--ghost btn--sm" href="${escapeHtml(p.payoutReceiptUrl)}" target="_blank" rel="noopener">Payout Receipt</a>`
+              : '<span style="font-size:12px;color:var(--muted);">Payout receipt recorded</span>';
+            actionHtml = `<div class="payout-receipt-actions">${payoutReceiptLink}</div>`;
           }
           else if (p.state === 'FAILED') actionHtml = `<button class="btn btn--ghost btn--sm" data-payout-retry="${p.id}">Retry</button>`;
           const stateBadge = p.state === 'CONFIRMED' ? 'success' : p.state === 'FAILED' ? 'error' : p.state === 'FEE_PAID' ? 'info' : 'warning';
@@ -2802,7 +2792,7 @@ footer a:hover { color: var(--g); }
             '<td data-label="Actions"><div class="table__actions">' + actionHtml + '</div></td>' +
           '</tr>';
         }).join('');
-        tbody.querySelectorAll('[data-pay-fee]').forEach(b => b.addEventListener('click', () => openPayFeeModal(b.dataset.payFee, b.dataset.feeAmount, b.dataset.feeRef, b.dataset.payoutRef)));
+        tbody.querySelectorAll('[data-payout-approve]').forEach(b => b.addEventListener('click', () => approvePayout(b.dataset.payoutApprove)));
         tbody.querySelectorAll('[data-payout-receipt]').forEach(b => b.addEventListener('click', () => uploadPayoutReceipt(b.dataset.payoutReceipt)));
         tbody.querySelectorAll('[data-payout-confirm]').forEach(b => b.addEventListener('click', () => confirmPayout(b.dataset.payoutConfirm)));
         tbody.querySelectorAll('[data-payout-retry]').forEach(b => b.addEventListener('click', () => retryPayout(b.dataset.payoutRetry)));
@@ -2950,6 +2940,19 @@ footer a:hover { color: var(--g); }
         btn.textContent = 'Upload Payout Receipt';
       }
     });
+
+    async function approvePayout(payoutId) {
+      if (!window.confirm('Approve this calculated payout for payment?')) return;
+      try {
+        await api('/api/branch-admin/payouts/intents/' + encodeURIComponent(payoutId) + '/status', {
+          method: 'PATCH', body: { status: 'approved' }
+        });
+        toast('Payout approved. Upload the payment receipt once the transfer is made.', 'success');
+        await loadPayouts();
+      } catch (err) {
+        toast('Payout approval failed: ' + (err.message || 'Unknown error'), 'error');
+      }
+    }
 
     async function confirmPayout(payoutId) {
       if (!window.confirm('Confirm this payout has been made to the recipient?')) return;
