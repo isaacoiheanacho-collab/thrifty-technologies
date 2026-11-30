@@ -395,7 +395,7 @@
  form.addEventListener('submit',async e=>{
   e.preventDefault();const name=document.getElementById('branch-name').value.trim(),slug=slugify(slugInput.value),email=document.getElementById('branch-email').value.trim(),adminName=document.getElementById('admin-name').value.trim(),phone=document.getElementById('admin-phone').value.trim(),password=pw.value;
   if(name.length<2||slug.length<3)return message('Enter a community name and a valid URL slug.','error');
-  if(!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email))return message('Enter a valid community contact email.','error');
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return message('Enter a valid community contact email.','error');
   if(adminName.length<2)return message('Enter your full name.','error');
   if(!/^\+[1-9]\d{6,14}$/.test(phone))return message('Enter your phone in international format, e.g. +447700900123.','error');
   if(password.length<10||password.length>72||!/[0-9]/.test(password)||!/[^A-Za-z0-9]/.test(password))return message('Use at least 10 characters, including one number and one symbol.','error');
