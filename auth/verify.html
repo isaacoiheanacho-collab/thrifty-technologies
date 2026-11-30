@@ -265,7 +265,8 @@
     const params = new URLSearchParams(window.location.search);
     const phoneParam = params.get('phone');
     const nextParam = params.get('next');
-    const branchSlug = params.get('branch');\n    const otpPurpose = params.get('purpose') === 'password_reset' ? 'password_reset' : 'phone_verification';
+    const branchSlug = params.get('branch');
+    const otpPurpose = params.get('purpose') === 'password_reset' ? 'password_reset' : 'phone_verification';
 
     if (branchSlug) {
       const backLink = document.querySelector('.footer-note a');
