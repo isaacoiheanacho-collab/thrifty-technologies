@@ -2583,8 +2583,22 @@ footer a:hover { color: var(--g); }
     async function loadContributions() {
       const tbody=document.querySelector('#contrib-table tbody');tbody.innerHTML='<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--muted);">Loading…</td></tr>';
       const statusFilter=document.getElementById('contrib-status-filter').value;const tenantFilter=selectedTenantForFilter('contrib-tenant-filter');contributionStatus=statusFilter;
-      try{const tenantIds=tenantFilter?[tenantFilter]:selectedTenantIds();const key=statusFilter==='CONFIRMED'?'contributions':statusFilter==='REJECTED'?'receipts':'intents';
-        contributionRows=await fetchTenantScopedRows('/api/branch-admin/contributions',tenantIds,statusFilter,key);populateContributionCycleFilter(contributionRows);renderContributions();
+      try{
+        const tenantIds=tenantFilter?[tenantFilter]:selectedTenantIds();
+        const apiStatus=statusFilter==='CONFIRMED'?'reconciled':statusFilter==='REJECTED'?'failed':'pending';
+        const groups=await Promise.all(tenantIds.map(async tenantId=>{
+          let offset=0,rows=[];
+          while(true){
+            const q=new URLSearchParams({branchId:state.user.branchId,tenantId,status:apiStatus,limit:'100',offset:String(offset)});
+            const page=await api('/api/branch-admin/operations/contributions?'+q.toString());
+            rows.push(...(Array.isArray(page)?page:[]));
+            if(!Array.isArray(page)||page.length<100)break;
+            offset+=page.length;
+          }
+          return rows;
+        }));
+        contributionRows=groups.flat();
+        populateContributionCycleFilter(contributionRows);renderContributions();
       }catch(err){contributionRows=[];populateContributionCycleFilter([]);tbody.innerHTML='<tr><td colspan="6" style="text-align:center;padding:40px;color:#e32626;">'+escapeHtml(err.message)+'</td></tr>';}
     }
     document.getElementById('contrib-status-filter').addEventListener('change', loadContributions);
