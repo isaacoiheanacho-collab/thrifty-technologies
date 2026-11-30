@@ -1350,7 +1350,7 @@ footer a:hover { color: var(--g); }
 
         // Populate Recent Activity
         const activityContainer = document.getElementById('dashboard-recent-activity');
-        const entries = await api('/api/tenants/me/ledger');
+        const entries = await api('/api/saver/ledger?limit=100');
         if (entries.length > 0) {
           activityContainer.innerHTML = entries.slice(0, 3).map(e => {
             const isCredit = e.entryType === 'CREDIT';
@@ -1643,11 +1643,29 @@ footer a:hover { color: var(--g); }
         }
 
         // Fetch both lists, stash in state, and populate the cycle dropdown
-        const entries = await api('/api/tenants/me/ledger');
+        const entries = await api('/api/saver/ledger?limit=200');
         const receipts = await api('/api/tenants/me/receipts');
+        const contributionHistory = await api('/api/saver/contributions?limit=200');
 
         ledgerState.entries = entries;
         ledgerState.receipts = receipts;
+
+        const contributionHistoryBody = document.querySelector('#saver-contribution-history-table tbody');
+        if (contributionHistoryBody) {
+          contributionHistoryBody.innerHTML = contributionHistory.length ? contributionHistory.map(c => {
+            const confirmed = c.status === 'RECONCILED' || c.status === 'RECEIVED';
+            const rejected = c.status === 'FAILED';
+            const badge = confirmed ? 'success' : rejected ? 'error' : 'warning';
+            return '<tr>' +
+              '<td><strong>' + escapeHtml(c.tenantName || 'Circle') + '</strong></td>' +
+              '<td>Tenure ' + escapeHtml(c.tenure) + ' / Cycle ' + escapeHtml(c.cycle) + '</td>' +
+              '<td><code>' + escapeHtml(c.reference) + '</code></td>' +
+              '<td>' + penceToGbp(c.amountPence) + '</td>' +
+              '<td><span class="badge badge--' + badge + '">' + escapeHtml(c.status) + '</span></td>' +
+              '<td>' + formatDate(c.createdAt) + '</td>' +
+            '</tr>';
+          }).join('') : '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted);">No contributions have been submitted yet.</td></tr>';
+        }
 
         // Extract Cycle from the Reference (e.g. INdbe499040101 -> Cycle 1)
         // Format: IN + tenantId(6) + slot(2) + tenure(2) + cycle(2)
