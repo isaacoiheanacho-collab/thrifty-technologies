@@ -1263,10 +1263,9 @@
       const loginForm = document.getElementById('login-form');
       const loginStatus = document.getElementById('login-status');
       const loginSubmit = document.getElementById('login-submit');
-      const passwordRow = document.getElementById('login-password')?.closest('.form-row');
-      if (passwordRow) passwordRow.hidden = true;
+      const passwordInput = document.getElementById('login-password');
       const hint = document.querySelector('.login-dropdown__subtitle');
-      if (hint) hint.textContent = 'Enter your phone number and we will send a one-time verification code.';
+      if (hint) hint.textContent = 'Sign in with your registered phone number and password.';
       function setLoginStatus(message, kind) {
         loginStatus.textContent = message;
         loginStatus.className = 'form-status is-visible form-status--' + kind;
@@ -1274,20 +1273,23 @@
       loginForm.addEventListener('submit', async function (e) {
         e.preventDefault();
         const phone = document.getElementById('login-phone').value.trim();
-        if (!/^\\+[1-9]\\d{6,14}$/.test(phone)) return setLoginStatus('Phone must be in international format, e.g. +447700900123.', 'error');
-        loginSubmit.disabled = true; loginSubmit.textContent = 'Sending code…';
+        const password = passwordInput.value;
+        if (!/^\+[1-9]\d{6,14}$/.test(phone)) return setLoginStatus('Phone must be in international format, e.g. +447700900123.', 'error');
+        if (!password) return setLoginStatus('Enter your password.', 'error');
+        loginSubmit.disabled = true; loginSubmit.textContent = 'Signing in…';
         try {
-          await api('/api/auth/otp/request', {method:'POST', body:{phone}});
-          setLoginStatus('Verification code sent. Opening verification…', 'success');
+          const data = await api('/api/auth/login', {method:'POST', body:{phone,password}});
+          if (data.user.role !== 'MEMBER') throw new Error('This login is for savers. Please use the community administrator login.');
+          window.ROSCA_API.setTokens(data.accessToken, data.refreshToken);
+          setLoginStatus('Signed in. Opening your savings dashboard…', 'success');
           const next='/saver/dashboard.html?branch='+encodeURIComponent(slug);
-          setTimeout(()=>{window.location.href='/auth/verify.html?phone='+encodeURIComponent(phone)+'&role=member&branch='+encodeURIComponent(slug)+'&next='+encodeURIComponent(next);},450);
+          setTimeout(()=>{window.location.href=next;},350);
         } catch(err) {
-          setLoginStatus(err.message || 'Could not send a verification code.', 'error');
+          setLoginStatus(err.message || 'Sign in failed.', 'error');
           loginSubmit.disabled=false;loginSubmit.textContent='Log in';
         }
       });
     }
-
 
     // ── Consent gate ───────────────────────────────────────
     function wireConsent(slug, branchId) {
