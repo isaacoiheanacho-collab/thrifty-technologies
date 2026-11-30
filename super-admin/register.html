@@ -226,8 +226,8 @@
   if(password.length<10||password.length>72||!/[0-9]/.test(password)||!/[^A-Za-z0-9]/.test(password))return status('Use at least 10 characters, including one number and one symbol.','error');
   btn.disabled=true;btn.textContent='Sending verification code…';
   try{
-   await api('/api/auth/otp/request',{method:'POST',body:{phone}});
-   sessionStorage.setItem('rosca_super_admin_onboarding',JSON.stringify({secret,fullName,phone}));
+   sessionStorage.setItem('rosca_super_admin_onboarding',JSON.stringify({secret,fullName,phone,password}));
+   await api('/api/auth/otp/request',{method:'POST',body:{phone,purpose:'phone_verification'}});
    const q=new URLSearchParams({phone,role:'super-admin-onboard',next:'/super-admin/dashboard.html'});
    location.href='/auth/verify.html?'+q.toString();
   }catch(err){status(err.message||'Could not start Super Admin registration.','error');btn.disabled=false;btn.textContent='Create Super Admin';}
