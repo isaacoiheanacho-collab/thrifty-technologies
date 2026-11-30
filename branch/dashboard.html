@@ -1910,8 +1910,13 @@ footer a:hover { color: var(--g); }
       } catch (err) { console.error('[dashboard] stats failed', err); }
 
       try {
-        const summary = await api('/api/branch-admin/tenants/summary');
-        state.tenants = (summary.tenants || []).filter(t => t.configurationId === selectedConfigurationId);
+        const operationsTenants = await api('/api/branch-admin/operations/tenants?branchId=' + encodeURIComponent(state.user.branchId) + '&limit=100');
+        state.tenants = (operationsTenants || []).filter(t => t.configuration_id === selectedConfigurationId).map(t => ({
+          id:t.id,configurationId:t.configuration_id,name:t.configuration_name,
+          contributionAmountPence:t.contribution_amount_pence,memberCapacity:t.capacity,
+          memberCount:t.occupied_positions,currentCycle:t.current_cycle||1,currentTenure:t.tenant_sequence,
+          createdAt:t.created_at,status:String(t.status).toUpperCase()
+        }));
         await renderContributionChart(state.tenants);
       } catch (err) {
         console.error('[dashboard] tenants failed', err);
@@ -3125,8 +3130,13 @@ footer a:hover { color: var(--g); }
       const tbody = document.querySelector('#tenants-table tbody');
       tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--muted);">Loading…</td></tr>';
       try {
-        const summary = await api('/api/branch-admin/tenants/summary');
-        const tenants = (summary.tenants || []).filter(t => t.configurationId === selectedConfigurationId);
+        const operationsTenants = await api('/api/branch-admin/operations/tenants?branchId=' + encodeURIComponent(state.user.branchId) + '&limit=100');
+        const tenants = (operationsTenants || []).filter(t => t.configuration_id === selectedConfigurationId).map(t => ({
+          id:t.id,configurationId:t.configuration_id,name:t.configuration_name,
+          contributionAmountPence:t.contribution_amount_pence,memberCapacity:t.capacity,
+          memberCount:t.occupied_positions,currentCycle:t.current_cycle||1,currentTenure:t.tenant_sequence,
+          createdAt:t.created_at,status:String(t.status).toUpperCase()
+        }));
         if (!tenants.length) {
           tbody.innerHTML = '<tr><td colspan="6"><div class="empty"><h3>No circles in this group yet</h3><p>Co-savers who select this group will be grouped automatically into circles of its configured size.</p></div></td></tr>';
           return;
