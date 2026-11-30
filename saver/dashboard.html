@@ -1941,7 +1941,7 @@ footer a:hover { color: var(--g); }
           approvedState.style.display = 'block';
         } else if (kyc.status === 'REJECTED') {
           form.style.display = 'block';
-          toast('Your previous KYC was rejected: ' + kyc.rejectionReason + '. Please re-submit.', 'error');
+          toast('Your previous KYC was rejected: ' + (kyc.rejectionReason || 'Please review your details and resubmit.') , 'error');
           if (state.user) {
             document.getElementById('kyc-legal-name').value = kyc.legalName || state.user.fullName;
             document.getElementById('kyc-account-name').value = kyc.legalName || state.user.fullName;
