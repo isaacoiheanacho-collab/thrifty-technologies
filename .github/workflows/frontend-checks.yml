@@ -57,10 +57,10 @@ jobs:
           let checked = 0;
           for (const htmlFile of htmlFiles) {
             const html = fs.readFileSync(htmlFile, 'utf8');
-            const scripts = html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi);
+            const scripts = html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi);
             for (const match of scripts) {
-              if (/\\bsrc\\s*=/.test(match[1])) continue;
-              if (/\\btype\\s*=\\s*["']application\\/ld\\+json["']/i.test(match[1])) continue;
+              if (/\bsrc\s*=/.test(match[1])) continue;
+              if (/\btype\s*=\s*["']application\/ld\+json["']/i.test(match[1])) continue;
               const source = match[2].trim();
               if (!source) continue;
               const temp = path.join(os.tmpdir(), 'rosca-inline-' + (++checked) + '.js');
