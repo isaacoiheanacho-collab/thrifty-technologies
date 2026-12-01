@@ -1913,7 +1913,7 @@ footer a:hover { color: var(--g); }
         state.tenants = (operationsTenants || []).filter(t => t.configuration_id === selectedConfigurationId).map(t => ({
           id:t.id,configurationId:t.configuration_id,name:t.configuration_name,
           contributionAmountPence:t.contribution_amount_pence,memberCapacity:t.capacity,
-          memberCount:t.occupied_positions,currentCycle:t.current_cycle||1,currentTenure:t.tenant_sequence,
+          memberCount:t.occupied_positions,verifiedMembers:t.verified_members,currentCycle:t.current_cycle||1,currentTenure:t.tenant_sequence,
           createdAt:t.created_at,status:String(t.status).toUpperCase()
         }));
         await renderContributionChart(state.tenants);
@@ -3190,11 +3190,14 @@ footer a:hover { color: var(--g); }
           return;
         }
         tbody.innerHTML = tenants.map(t => {
-          const statusBadge = t.status === 'ACTIVE' ? 'success' : t.status === 'FILLING' ? 'info' : 'neutral';
+          const statusBadge = t.status === 'ACTIVE' ? 'success' : t.status === 'FILLING' ? 'info' : t.status === 'AWAITING_VERIFICATION' ? 'warning' : 'neutral';
+          const verificationLine = t.status === 'AWAITING_VERIFICATION'
+            ? '<div style="font-size:11px;color:var(--muted);margin-top:4px;">KYC approved: ' + Number(t.verifiedMembers || 0) + ' / ' + Number(t.memberCapacity || 0) + '</div>'
+            : '';
           return `
             <tr>
               <td data-label="Circle"><strong>${escapeHtml(t.name || 'Unnamed Circle')}</strong></td>
-              <td data-label="Status"><span class="badge badge--${statusBadge}">${t.status}</span></td>
+              <td data-label="Status"><span class="badge badge--${statusBadge}">${t.status.replace(/_/g, ' ')}</span>${verificationLine}</td>
               <td data-label="Cycle">${t.currentCycle}</td>
               <td data-label="Tenure">${t.currentTenure}</td>
               <td data-label="Members">${t.memberCount} / ${t.memberCapacity || '—'}</td>
