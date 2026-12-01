@@ -13,7 +13,6 @@
   let audioContext = null;
   let soundQueue = Promise.resolve();
   const seenNotificationIds = new Set();
-  let socket = null;
   let panelOpen = false;
 
   const style = document.createElement('style');
@@ -212,18 +211,9 @@
   }
   enable.addEventListener('click', enablePush);
 
-  async function connectSocket() {
-    const token = auth.getAccessToken();
-    if (!token || !window.io) return;
-    if (socket) socket.disconnect();
-    socket = window.io(window.ROSCA_CONFIG.API_BASE, {
-      auth: {token}, transports:['websocket','polling'], reconnection:true
-    });
-    socket.on('notification:new', showLiveNotification);
-    socket.on('connect_error', err => console.warn('[notifications] socket connection failed', err.message));
-  }
-  // Poll the database-backed feed as a low-cost fallback if a realtime
-  // Socket.IO connection is blocked or temporarily disconnected.
+  // Notifications use the authenticated database feed and 20-second polling.
+  // This app does not currently run a Socket.IO server, so do not attempt a
+  // websocket handshake that would return 404.
   let newestNotificationAt = 0;
   let pollHandle = null;
   async function pollForNewNotifications() {
@@ -261,7 +251,6 @@
       await refreshCount();
       await loadFeed();
       await pollForNewNotifications();
-      await connectSocket();
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('/sw.js?v=11').catch(err => console.warn('[notifications] service worker registration failed', err));
       }
