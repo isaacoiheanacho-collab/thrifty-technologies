@@ -1913,7 +1913,7 @@ footer a:hover { color: var(--g); }
         state.tenants = (operationsTenants || []).filter(t => t.configuration_id === selectedConfigurationId).map(t => ({
           id:t.id,configurationId:t.configuration_id,name:t.configuration_name,
           contributionAmountPence:t.contribution_amount_pence,memberCapacity:t.capacity,
-          memberCount:t.occupied_positions,verifiedMembers:t.verified_members,currentCycle:t.current_cycle||1,currentTenure:t.tenant_sequence,
+          memberCount:t.occupied_positions,verifiedMembers:t.verified_members,kycApprovedMembers:t.kyc_approved_members,phoneVerifiedMembers:t.phone_verified_members,currentCycle:t.current_cycle||1,currentTenure:t.tenant_sequence,
           createdAt:t.created_at,status:String(t.status).toUpperCase()
         }));
         await renderContributionChart(state.tenants);
@@ -3191,10 +3191,10 @@ footer a:hover { color: var(--g); }
         }
         tbody.innerHTML = tenants.map(t => {
           const statusBadge = t.status === 'ACTIVE' ? 'success' : t.status === 'FILLING' ? 'info' : t.status === 'AWAITING_VERIFICATION' ? 'warning' : 'neutral';
-          const canActivate = t.status === 'AWAITING_VERIFICATION' && Number(t.verifiedMembers || 0) === Number(t.memberCapacity || 0) && Number(t.memberCapacity || 0) > 0;
+          const canActivate = t.status === 'AWAITING_VERIFICATION' && Number(t.kycApprovedMembers || 0) === Number(t.memberCapacity || 0) && Number(t.phoneVerifiedMembers || 0) === Number(t.memberCapacity || 0) && Number(t.memberCapacity || 0) > 0;
           const activationAction = canActivate ? '<button class="btn btn--primary btn--sm" data-activate-tenant="' + t.id + '">Activate Circle</button>' : '';
           const verificationLine = t.status === 'AWAITING_VERIFICATION'
-            ? '<div style="font-size:11px;color:var(--muted);margin-top:4px;">Activation checks passed: ' + Number(t.verifiedMembers || 0) + ' / ' + Number(t.memberCapacity || 0) + '</div>'
+            ? '<div style="font-size:11px;color:var(--muted);margin-top:4px;">KYC approved: ' + Number(t.kycApprovedMembers || 0) + ' / ' + Number(t.memberCapacity || 0) + ' · OTP verified: ' + Number(t.phoneVerifiedMembers || 0) + ' / ' + Number(t.memberCapacity || 0) + '</div>'
             : '';
           return `
             <tr>
