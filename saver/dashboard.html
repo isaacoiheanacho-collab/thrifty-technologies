@@ -1435,6 +1435,22 @@ footer a:hover { color: var(--g); }
         if (!intent) {
           content.style.display = 'none';
           empty.style.display = 'block';
+          const title = empty.querySelector('h3');
+          const message = empty.querySelector('p');
+          const tenantStatus = String(state.tenant && state.tenant.status || '').toUpperCase();
+          if (tenantStatus === 'AWAITING_VERIFICATION') {
+            if (title) title.textContent = 'Your circle is awaiting activation';
+            if (message) message.textContent = 'All required KYC reviews must be approved before your Branch Admin can activate this circle. Once activated, your contribution schedule and first payment will appear here.';
+          } else if (tenantStatus === 'FILLING') {
+            if (title) title.textContent = 'Your circle is still filling';
+            if (message) message.textContent = 'Your circle has not reached its configured member capacity yet. Contributions will begin after the circle is full, all required checks are complete and the schedule is activated.';
+          } else if (tenantStatus === 'ACTIVE') {
+            if (title) title.textContent = 'No open contribution period';
+            if (message) message.textContent = 'Your circle is active, but there is no open contribution period at the moment. Check your circle schedule or contact your Branch Admin if this continues.';
+          } else {
+            if (title) title.textContent = 'No contribution due';
+            if (message) message.textContent = 'There is currently no contribution available for this membership.';
+          }
           return;
         }
 
