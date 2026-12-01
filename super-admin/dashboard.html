@@ -857,11 +857,11 @@
           </div>
         </div>
 
-        <form id="maintenance-account-form" style="display:none;">
+        <form id="maintenance-account-form">
           <div class="card" style="max-width: 600px;">
-            <div class="card__title">Legacy Maintenance Account</div>
+            <div class="card__title">Platform Maintenance Account</div>
             <p style="color: var(--muted); font-size: 13px; margin-bottom: 16px;">
-              Separate platform fee transfers are no longer used. Fees are withheld automatically from each payout; configure the percentage in the policy panel below. 
+              Branch Admins use these bank details to pay each calculated platform maintenance fee before saver payouts are released. 
             </p>
             
             <div class="form-row">
@@ -1793,15 +1793,15 @@
           let actionHtml = '';
           let stateBadgeHtml = '';
 
-          if (f.state === 'CONFIRMED') {
-            actionHtml = `<span class="badge badge--success">Automatically withheld</span>`;
-            stateBadgeHtml = `<span class="badge badge--success">Confirmed</span>`;
+          if (f.state === 'APPROVED') {
+            actionHtml = `<span class="badge badge--success">Approved — payout unlocked</span>`;
+            stateBadgeHtml = `<span class="badge badge--success">Approved</span>`;
           } else if (f.state === 'PENDING') {
-            actionHtml = `<span style="color: var(--muted); font-size: 12px;">Withheld when payout is completed</span>`;
-            stateBadgeHtml = `<span class="badge badge--neutral">Awaiting payout</span>`;
+            actionHtml = `<div class="table__actions"><button class="btn btn--primary btn--sm" data-fee-approve="${f.id}">Approve</button><button class="btn btn--danger btn--sm" data-fee-reject="${f.id}">Reject</button></div>`;
+            stateBadgeHtml = `<span class="badge badge--warning">Awaiting review</span>`;
           } else {
-            actionHtml = `<span style="color: var(--muted); font-size: 12px;">—</span>`;
-            stateBadgeHtml = `<span class="badge badge--neutral">${escapeHtml(f.state || 'Unknown')}</span>`;
+            actionHtml = `<span style="color: var(--muted); font-size: 12px;">${escapeHtml(f.rejection_reason || 'Rejected')}</span>`;
+            stateBadgeHtml = `<span class="badge badge--error">Rejected</span>`;
           }
 
           return '<tr>' +
@@ -1823,6 +1823,8 @@
             '<td><div class="table__actions">' + actionHtml + '</div></td>' +
           '</tr>';
         }).join('');
+        tbody.querySelectorAll('[data-fee-approve]').forEach(button => button.addEventListener('click', () => approveFee(button.dataset.feeApprove)));
+        tbody.querySelectorAll('[data-fee-reject]').forEach(button => button.addEventListener('click', () => rejectFee(button.dataset.feeReject)));
 
       } catch (err) {
         if (err && err.code === 'NETWORK_ERROR') showNetworkBanner();
@@ -1843,18 +1845,27 @@
       });
     }
 
-    async function approveFee(feeIntentId) {
-      if (!confirm('Platform fees are withheld automatically from payouts. This legacy action is no longer available.')) return;
+    async function approveFee(payoutIntentId) {
+      if (!confirm('Approve this platform maintenance-fee payment? This unlocks the saver payout.')) return;
       try {
-        await api('/api/super-admin/payouts/fees/' + feeIntentId + '/confirm', {
-          method: 'POST',
-          body: { adminNote: 'Confirmed via dashboard' }
-        });
-        toast('Fee confirmed. Payout unlocked.', 'success');
-        loadPayoutApprovals();
+        await api('/api/super-admin/payouts/fees/' + encodeURIComponent(payoutIntentId) + '/confirm', { method: 'POST' });
+        toast('Fee payment approved. Branch Admin can now release the saver payout.', 'success');
+        await loadPayoutApprovals();
       } catch (err) {
         if (err && err.code === 'NETWORK_ERROR') showNetworkBanner();
-        toast('Confirmation failed: ' + (err && err.message ? err.message : 'Error'), 'error');
+        toast('Fee approval failed: ' + (err && err.message ? err.message : 'Error'), 'error');
+      }
+    }
+    async function rejectFee(payoutIntentId) {
+      const reason = prompt('Reason for rejecting this platform fee payment (at least 5 characters):');
+      if (!reason || reason.trim().length < 5) return;
+      try {
+        await api('/api/super-admin/payouts/fees/' + encodeURIComponent(payoutIntentId) + '/reject', { method: 'POST', body: { reason: reason.trim() } });
+        toast('Fee payment rejected. Saver payout remains blocked.', 'info');
+        await loadPayoutApprovals();
+      } catch (err) {
+        if (err && err.code === 'NETWORK_ERROR') showNetworkBanner();
+        toast('Fee rejection failed: ' + (err && err.message ? err.message : 'Error'), 'error');
       }
     }
 
@@ -2194,42 +2205,8 @@
 
           <h3 style="font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 12px; color: var(--ink);">Bank Details (For Payouts)</h3>
           ${bankHtml}
-          ${user.kyc_status === 'UNDER_REVIEW' && user.kyc_id ? `
-            <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
-              <button type="button" class="btn btn--ghost" id="saver-kyc-reject">Reject KYC</button>
-              <button type="button" class="btn btn--primary" id="saver-kyc-approve">Confirm KYC</button>
-            </div>` : ''}
+          <p style="margin-top:16px;color:var(--muted);font-size:13px;">Saver KYC is reviewed and approved by the Branch Admin for this community. Super Admin review is limited to Branch Admin KYC.</p>
         `;
-
-        const approveKycButton = body.querySelector('#saver-kyc-approve');
-        const rejectKycButton = body.querySelector('#saver-kyc-reject');
-        if (approveKycButton) approveKycButton.addEventListener('click', async () => {
-          if (!confirm('Confirm this Branch Admin-reviewed saver KYC?')) return;
-          approveKycButton.disabled = true;
-          try {
-            await api('/api/super-admin/kyc/' + encodeURIComponent(user.kyc_id) + '/approve', { method: 'PATCH' });
-            toast('Saver KYC confirmed.', 'success');
-            await openSaverModal(saverId);
-            loadSavers();
-          } catch (error) {
-            toast('KYC confirmation failed: ' + (error.message || 'Unknown error'), 'error');
-            approveKycButton.disabled = false;
-          }
-        });
-        if (rejectKycButton) rejectKycButton.addEventListener('click', async () => {
-          const reason = prompt('Reason for rejecting this KYC (at least 5 characters):');
-          if (!reason || reason.trim().length < 5) return;
-          rejectKycButton.disabled = true;
-          try {
-            await api('/api/super-admin/kyc/' + encodeURIComponent(user.kyc_id) + '/reject', { method: 'PATCH', body: { reason: reason.trim() } });
-            toast('Saver KYC rejected.', 'info');
-            await openSaverModal(saverId);
-            loadSavers();
-          } catch (error) {
-            toast('KYC rejection failed: ' + (error.message || 'Unknown error'), 'error');
-            rejectKycButton.disabled = false;
-          }
-        });
         
       } catch (err) {
         if (err && err.code === 'NETWORK_ERROR') showNetworkBanner();
