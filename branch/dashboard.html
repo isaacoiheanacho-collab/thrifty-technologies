@@ -2484,7 +2484,7 @@ footer a:hover { color: var(--g); }
       try {
         if (action === 'approve') {
           await api('/api/branch-admin/kyc/' + id + '/approve', { method: 'PATCH' });
-          toast('KYC approved', 'success');
+          toast('KYC forwarded for Super Admin verification', 'success');
         } else {
           await api('/api/branch-admin/kyc/' + id + '/reject', { method: 'PATCH', body: { reason: reason.trim() } });
           toast('KYC rejected', 'info');
