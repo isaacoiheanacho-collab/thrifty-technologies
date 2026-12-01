@@ -1889,12 +1889,12 @@
         }
         
         tbody.innerHTML = tenants.map(function (t) {
-          const statusBadge = t.status === 'ACTIVE' ? 'success' : t.status === 'FILLING' ? 'info' : 'neutral';
+          const statusBadge = t.status === 'ACTIVE' ? 'success' : t.status === 'FILLING' ? 'info' : t.status === 'AWAITING_VERIFICATION' ? 'warning' : 'neutral';
           return '<tr>' +
             '<td><strong>' + escapeHtml(t.name || 'Unnamed Tenant') + '</strong></td>' +
             '<td>' + escapeHtml(t.branch_name) + '</td>' +
             '<td>' + escapeHtml(t.admin_name || '—') + '</td>' +
-            '<td><span class="badge badge--' + statusBadge + '">' + t.status + '</span></td>' +
+            '<td><span class="badge badge--' + statusBadge + '">' + String(t.status || 'UNKNOWN').replace(/_/g, ' ') + '</span></td>' +
             '<td>' + t.current_cycle + '</td>' +
             '<td>' + t.current_tenure + '</td>' +
             '<td>' + tenantCapacityLabel(t, t.member_count) + '</td>' +
