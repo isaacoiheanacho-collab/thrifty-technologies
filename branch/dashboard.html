@@ -3191,6 +3191,8 @@ footer a:hover { color: var(--g); }
         }
         tbody.innerHTML = tenants.map(t => {
           const statusBadge = t.status === 'ACTIVE' ? 'success' : t.status === 'FILLING' ? 'info' : t.status === 'AWAITING_VERIFICATION' ? 'warning' : 'neutral';
+          const canActivate = t.status === 'AWAITING_VERIFICATION' && Number(t.verifiedMembers || 0) === Number(t.memberCapacity || 0) && Number(t.memberCapacity || 0) > 0;
+          const activationAction = canActivate ? '<button class="btn btn--primary btn--sm" data-activate-tenant="' + t.id + '">Activate Circle</button>' : '';
           const verificationLine = t.status === 'AWAITING_VERIFICATION'
             ? '<div style="font-size:11px;color:var(--muted);margin-top:4px;">KYC approved: ' + Number(t.verifiedMembers || 0) + ' / ' + Number(t.memberCapacity || 0) + '</div>'
             : '';
@@ -3203,12 +3205,22 @@ footer a:hover { color: var(--g); }
               <td data-label="Members">${t.memberCount} / ${t.memberCapacity || '—'}</td>
               <td data-label="Details"><div class="table__actions">
                 <button class="btn btn--primary btn--sm" data-view-members="${t.id}" data-tenant-name="${escapeHtml(t.name || '')}">View Members</button>
+                ${activationAction}
               </div></td>
             </tr>
           `;
         }).join('');
         
         tbody.querySelectorAll('[data-view-members]').forEach(b => b.addEventListener('click', function () { openTenantMembersModal(b.dataset.viewMembers, b.dataset.tenantName); }));
+        tbody.querySelectorAll('[data-activate-tenant]').forEach(b => b.addEventListener('click', async function () {
+          if (!window.confirm('Activate this full circle and generate its configured contribution schedule?')) return;
+          b.disabled = true; b.textContent = 'Activating…';
+          try {
+            const result = await api('/api/branch-admin/tenants/' + encodeURIComponent(b.dataset.activateTenant) + '/activate', { method: 'POST', body: {} });
+            toast('Circle activated. ' + Number(result.periodsCreated || 0) + ' contribution periods created.', 'success');
+            await loadTenants(); await loadDashboard();
+          } catch (err) { toast(err && err.message ? err.message : 'Could not activate circle.', 'error'); b.disabled = false; b.textContent = 'Activate Circle'; }
+        }));
         
       } catch (err) {
         tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;color:#e32626;">' + escapeHtml(err.message) + '</td></tr>';
