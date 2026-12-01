@@ -1577,7 +1577,6 @@ footer a:hover { color: var(--g); }
 
 <div id="toast-container"></div>
 
-<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
 <script src="/assets/js/config.js"></script>
 <script src="/assets/js/api.js"></script>
 <script src="/assets/js/notifications.js"></script>
@@ -2478,22 +2477,25 @@ footer a:hover { color: var(--g); }
     document.getElementById('kyc-tenant-filter').addEventListener('change', loadKyc);
 
     async function kycAction(id, action) {
+      const actionButtons = Array.from(document.querySelectorAll('[data-kyc-approve="' + id + '"],[data-kyc-reject="' + id + '"]'));
       let reason = null;
       if (action === 'reject') {
         reason = window.prompt('Reason for rejection (min 5 characters):');
         if (!reason || reason.trim().length < 5) { toast('Rejection needs a reason of at least 5 characters.', 'error'); return; }
       }
+      actionButtons.forEach(button => { button.disabled = true; button.dataset.originalText = button.textContent; button.textContent = 'Saving…'; });
       try {
-        if (action === 'approve') {
-          await api('/api/branch-admin/kyc/' + id + '/approve', { method: 'PATCH' });
-          toast('KYC approved successfully', 'success');
-        } else {
-          await api('/api/branch-admin/kyc/' + id + '/reject', { method: 'PATCH', body: { reason: reason.trim() } });
-          toast('KYC rejected', 'info');
-        }
-        loadKyc();
+        const result = action === 'approve'
+          ? await api('/api/branch-admin/kyc/' + encodeURIComponent(id) + '/approve', { method: 'PATCH' })
+          : await api('/api/branch-admin/kyc/' + encodeURIComponent(id) + '/reject', { method: 'PATCH', body: { reason: reason.trim() } });
+        const returnedStatus = String(result && result.status || '').toUpperCase();
+        const expectedStatus = action === 'approve' ? 'APPROVED' : 'REJECTED';
+        if (returnedStatus !== expectedStatus) throw new Error('The server did not confirm the ' + expectedStatus + ' status. Refresh and check the record before trying again.');
+        toast(action === 'approve' ? 'Saver KYC approved successfully.' : 'Saver KYC rejected.', action === 'approve' ? 'success' : 'info');
+        await loadKyc();
       } catch (err) {
         toast((action === 'approve' ? 'Approve' : 'Reject') + ' failed: ' + err.message, 'error');
+        actionButtons.forEach(button => { button.disabled = false; button.textContent = button.dataset.originalText || (action === 'approve' ? 'Approve' : 'Reject'); });
       }
     }
 
