@@ -2805,17 +2805,19 @@ footer a:hover { color: var(--g); }
             ? '<span style="color: var(--muted); font-weight: 600;">£' + (Number(p.platformFeePence) / 100).toFixed(2) + ' (withheld)</span>'
             : '—';
           const feeState = String(p.feePaymentStatus || 'NOT_SUBMITTED').toUpperCase();
-          if (p.state === 'PENDING') actionHtml = `<button class="btn btn--primary btn--sm" data-payout-approve="${p.id}">Approve Payout</button>`;
-          else if (p.state === 'APPROVED' && Number(p.platformFeePence || 0) > 0 && ['NOT_SUBMITTED','REJECTED'].includes(feeState))
-            actionHtml = `<button class="btn btn--primary btn--sm" data-fee-pay="${p.id}" data-fee-amount="${p.platformFeePence}" data-fee-reference="${escapeHtml(p.id)}">Pay Platform Fee</button>`;
-          else if (p.state === 'APPROVED' && Number(p.platformFeePence || 0) > 0 && feeState === 'PENDING')
+          const hasPlatformFee = Number(p.platformFeePence || 0) > 0;
+          if (p.state === 'PENDING' && hasPlatformFee && ['NOT_SUBMITTED','REJECTED'].includes(feeState))
+            actionHtml = `<button class="btn btn--primary btn--sm" data-fee-pay="${p.id}" data-fee-amount="${p.platformFeePence}" data-fee-reference="${escapeHtml(p.id)}">${feeState === 'REJECTED' ? 'Resubmit Fee Proof' : 'Pay Platform Fee'}</button>` + (feeState === 'REJECTED' ? '<br><small>' + escapeHtml(p.feeRejectionReason || '') + '</small>' : '');
+          else if (p.state === 'PENDING' && hasPlatformFee && feeState === 'PENDING')
             actionHtml = '<span class="badge badge--warning">Fee payment awaiting Super Admin approval</span>';
-          else if (p.state === 'APPROVED' && (Number(p.platformFeePence || 0) === 0 || feeState === 'APPROVED'))
+          else if (p.state === 'PENDING' && (!hasPlatformFee || feeState === 'APPROVED'))
+            actionHtml = `<button class="btn btn--primary btn--sm" data-payout-approve="${p.id}">Approve Payout</button>`;
+          else if (p.state === 'APPROVED' && hasPlatformFee && feeState !== 'APPROVED')
+            actionHtml = '<span class="badge badge--warning">Platform fee approval required</span>';
+          else if (p.state === 'APPROVED')
             actionHtml = `<button class="btn btn--primary btn--sm" data-payout-receipt="${p.id}">Upload Payout Receipt</button>`;
-          if (p.state === 'RECEIPT_UPLOADED' && (Number(p.platformFeePence || 0) === 0 || feeState === 'APPROVED'))
+          if (p.state === 'RECEIPT_UPLOADED' && (!hasPlatformFee || feeState === 'APPROVED'))
             actionHtml = `<button class="btn btn--success btn--sm" data-payout-confirm="${p.id}">Confirm Payout</button>`;
-          if (p.state === 'APPROVED' && feeState === 'REJECTED')
-            actionHtml = `<button class="btn btn--primary btn--sm" data-fee-pay="${p.id}" data-fee-amount="${p.platformFeePence}" data-fee-reference="${escapeHtml(p.id)}">Resubmit Fee Proof</button><br><small>${escapeHtml(p.feeRejectionReason || '')}</small>`;
           else if (p.state === 'CONFIRMED') {
             const payoutReceiptLink = p.payoutReceiptUrl
               ? `<a class="btn btn--ghost btn--sm" href="${escapeHtml(p.payoutReceiptUrl)}" target="_blank" rel="noopener">Payout Receipt</a>`
@@ -2826,7 +2828,7 @@ footer a:hover { color: var(--g); }
           const stateBadge = p.state === 'CONFIRMED' ? 'success' : p.state === 'FAILED' ? 'error' : p.state === 'FEE_PAID' ? 'info' : 'warning';
           return '<tr>' +
             '<td data-label="Reference"><code>' + escapeHtml(p.reference) + '</code>' +
-              (p.feeIntent && p.feeIntent.reference ? '<br><span style="font-size:11px;color:var(--muted);">Fee transfer: <code>' + escapeHtml(p.feeIntent.reference) + '</code></span>' : '') +
+              (p.feeTransferReference ? '<br><span style="font-size:11px;color:var(--muted);">Fee transfer: <code>' + escapeHtml(p.feeTransferReference) + '</code></span>' : '') +
             '</td>' +
             '<td data-label="Tenant">' + escapeHtml(p.tenantName || 'Unknown') + '</td>' +
             '<td data-label="Cycle / Tenure">Cycle ' + p.cycle + ' / Tenure ' + p.tenure + '</td>' +
