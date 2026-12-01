@@ -563,13 +563,17 @@ footer a:hover { color: var(--g); }
 
         <div class="card card--accent" id="pool-account-card" style="display: none;">
           <div class="card__title">Where to send your contribution</div>
-          <p style="color: var(--muted); font-size: 14px; margin-bottom: 16px;">Transfer your monthly contribution to your branch's pool account below. Use the reference on your intent card.</p>
+          <p style="color: var(--muted); font-size: 14px; margin-bottom: 16px;">Transfer your scheduled contribution to your branch's pool account below. Use the exact reference on your intent card.</p>
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
             <div><div class="form-label">Account Holder</div><div id="pool-holder" style="font-size: 15px; font-weight: 600;">—</div></div>
             <div><div class="form-label">Bank Name</div><div id="pool-bank" style="font-size: 15px; font-weight: 600;">—</div></div>
             <div><div class="form-label">Sort Code</div><div id="pool-sort" style="font-size: 15px; font-weight: 600;">—</div></div>
             <div><div class="form-label">Account Number</div><div id="pool-number" style="font-size: 15px; font-weight: 600;">—</div></div>
           </div>
+        </div>
+        <div class="card" id="pool-account-unavailable" style="display: none;">
+          <div class="card__title">Branch payment details unavailable</div>
+          <p style="color: var(--muted); font-size: 14px; margin: 0;">Your branch's approved transfer details could not be loaded. Please contact your Branch Admin. Do not transfer money until the full account holder, bank, sort code and account number are displayed here.</p>
         </div>
 
         <div id="contribution-content" style="display: none;">
@@ -1410,23 +1414,29 @@ footer a:hover { color: var(--g); }
     // ── CONTRIBUTION ─────────────────────────────────────────
     async function loadContribution() {
       const poolCard = document.getElementById('pool-account-card');
+      const poolUnavailable = document.getElementById('pool-account-unavailable');
+      const receiptCard = document.getElementById('receipt-upload-card');
       const content = document.getElementById('contribution-content');
       const empty = document.getElementById('contribution-empty');
+      let poolAccountReady = false;
 
       try {
         try {
           const poolAcct = await api('/api/saver/pool-account');
-          if (poolAcct && poolAcct.status === 'APPROVED') {
-            poolCard.style.display = 'block';
-            document.getElementById('pool-holder').textContent = poolAcct.account_holder_name || '—';
-            document.getElementById('pool-bank').textContent = poolAcct.bank_name || '—';
-            document.getElementById('pool-sort').textContent = poolAcct.sort_code || '—';
-            document.getElementById('pool-number').textContent = poolAcct.account_number || '—';
-          } else {
-            poolCard.style.display = 'none';
+          poolAccountReady = !!(poolAcct && poolAcct.status === 'APPROVED' &&
+            poolAcct.account_holder_name && poolAcct.bank_name && poolAcct.sort_code && poolAcct.account_number);
+          poolCard.style.display = poolAccountReady ? 'block' : 'none';
+          poolUnavailable.style.display = poolAccountReady ? 'none' : 'block';
+          if (poolAccountReady) {
+            document.getElementById('pool-holder').textContent = poolAcct.account_holder_name;
+            document.getElementById('pool-bank').textContent = poolAcct.bank_name;
+            document.getElementById('pool-sort').textContent = poolAcct.sort_code;
+            document.getElementById('pool-number').textContent = poolAcct.account_number;
           }
         } catch (_) {
+          poolAccountReady = false;
           poolCard.style.display = 'none';
+          poolUnavailable.style.display = 'block';
         }
 
         const intent = await api('/api/contributions/me/current');
@@ -1469,7 +1479,9 @@ footer a:hover { color: var(--g); }
         document.getElementById('rec-reference').value = intent.reference;
         document.getElementById('rec-name').value = state.user ? state.user.fullName : '';
 
-        document.getElementById('receipt-upload-card').style.display = 'block';
+        // Do not accept payment evidence until the saver can see a complete,
+        // approved branch transfer destination.
+        receiptCard.style.display = poolAccountReady ? 'block' : 'none';
 
         const btn = document.getElementById('receipt-submit');
         const fileInput = document.getElementById('rec-file');
