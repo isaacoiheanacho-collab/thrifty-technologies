@@ -1501,7 +1501,7 @@ footer a:hover { color: var(--g); }
       <h2 id="pay-fee-title" style="font-size:22px;margin:0;color:var(--ink);">Pay Platform Fee</h2>
       <button class="btn btn--ghost btn--sm" type="button" onclick="document.getElementById('pay-fee-modal').classList.remove('is-open')">Close</button>
     </div>
-    <p style="color:var(--muted);margin:0 0 16px;">Platform maintenance fees are automatically withheld from each payout. No separate transfer or fee receipt is required.</p>
+    <p style="color:var(--muted);margin:0 0 16px;">Before paying the saver, transfer the calculated platform maintenance fee to the platform account and upload the transfer receipt. The saver payout remains locked until Super Admin approves the fee payment.</p>
     <div class="card" style="margin-bottom:20px;border-color:var(--g);background:rgba(0,139,97,0.03);">
       <div class="card__title">Platform Maintenance Account</div>
       <div class="form-grid">
@@ -2840,7 +2840,8 @@ footer a:hover { color: var(--g); }
             '<td data-label="Actions"><div class="table__actions">' + actionHtml + '</div></td>' +
           '</tr>';
         }).join('');
-        tbody.querySelectorAll('[data-payout-approve]').forEach(b => b.addEventListener('click', () => approvePayout(b.dataset.payoutApprove)));\n        tbody.querySelectorAll('[data-fee-pay]').forEach(b => b.addEventListener('click', () => openPayFeeModal(b.dataset.feePay, Number(b.dataset.feeAmount), b.dataset.feeReference, b.dataset.feeReference)));
+        tbody.querySelectorAll('[data-payout-approve]').forEach(b => b.addEventListener('click', () => approvePayout(b.dataset.payoutApprove))); 
+        tbody.querySelectorAll('[data-fee-pay]').forEach(b => b.addEventListener('click', () => openPayFeeModal(b.dataset.feePay, Number(b.dataset.feeAmount), b.dataset.feeReference, b.dataset.feeReference)));
         tbody.querySelectorAll('[data-payout-receipt]').forEach(b => b.addEventListener('click', () => uploadPayoutReceipt(b.dataset.payoutReceipt)));
         tbody.querySelectorAll('[data-payout-confirm]').forEach(b => b.addEventListener('click', () => confirmPayout(b.dataset.payoutConfirm)));
         tbody.querySelectorAll('[data-payout-retry]').forEach(b => b.addEventListener('click', () => retryPayout(b.dataset.payoutRetry)));
