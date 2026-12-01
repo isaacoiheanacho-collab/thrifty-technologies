@@ -9,16 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <!-- Co-saver installations use a unique manifest and launch URL for this community. -->
-  <script>
-    (function () {
-      var branch = new URLSearchParams(window.location.search).get('branch');
-      if (!branch) return;
-      var manifest = document.createElement('link');
-      manifest.rel = 'manifest';
-      manifest.href = '/api/pwa-manifest?branch=' + encodeURIComponent(branch);
-      document.head.appendChild(manifest);
-    })();
-  </script>
+  <link rel="manifest" href="/manifest.json">
   <title>Join a savings circle — ROSCA Thrift &amp; Savings</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
