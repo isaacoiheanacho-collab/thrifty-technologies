@@ -3178,12 +3178,16 @@ footer a:hover { color: var(--g); }
       const tbody = document.querySelector('#tenants-table tbody');
       tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--muted);">Loading…</td></tr>';
       try {
-        const operationsTenants = await api('/api/branch-admin/operations/tenants?branchId=' + encodeURIComponent(state.user.branchId) + '&limit=100');
-        const tenants = (operationsTenants || []).filter(t => t.configuration_id === selectedConfigurationId).map(t => ({
-          id:t.id,configurationId:t.configuration_id,name:t.configuration_name,
-          contributionAmountPence:t.contribution_amount_pence,memberCapacity:t.capacity,
-          memberCount:t.occupied_positions,currentCycle:t.current_cycle||1,currentTenure:t.tenant_sequence,
-          createdAt:t.created_at,status:String(t.status).toUpperCase()
+        // Use the branch tenant summary as the single source for status and verification readiness.
+        // It returns camelCase fields, including the separate KYC and OTP counts used by activation.
+        const tenantSummary = await api('/api/branch-admin/tenants/summary');
+        const tenants = (tenantSummary.tenants || []).filter(t => t.configurationId === selectedConfigurationId).map(t => ({
+          id:t.id,configurationId:t.configurationId,name:t.configurationName,
+          contributionAmountPence:t.contributionAmountPence,memberCapacity:t.memberCapacity,
+          memberCount:t.memberCount,verifiedMembers:t.verifiedMembers,
+          kycApprovedMembers:t.kycApprovedMembers,phoneVerifiedMembers:t.phoneVerifiedMembers,
+          currentCycle:t.currentCycle||1,currentTenure:t.currentTenure,
+          createdAt:t.createdAt,status:String(t.status).toUpperCase()
         }));
         if (!tenants.length) {
           tbody.innerHTML = '<tr><td colspan="6"><div class="empty"><h3>No circles in this group yet</h3><p>Co-savers who select this group will be grouped automatically into circles of its configured size.</p></div></td></tr>';
