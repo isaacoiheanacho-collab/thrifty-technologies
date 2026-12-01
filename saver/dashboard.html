@@ -1210,13 +1210,14 @@ footer a:hover { color: var(--g); }
           }
         } catch (err) { /* ignore — user may not be in a circle yet */ }
 
-        // Check KYC status for banner
+        // Keep the dashboard banner in sync with the latest KYC decision.
+        // The API returns newest submissions first; explicitly hide the banner
+        // after approval so a previous pending state cannot remain on screen.
         try {
           const kycResponse = await api('/api/kyc/me');
           const kyc = Array.isArray(kycResponse) ? kycResponse[0] : kycResponse;
-          if (kyc && kyc.status !== 'APPROVED') {
-            document.getElementById('kyc-banner').style.display = 'block';
-          }
+          const kycApproved = String(kyc && kyc.status || '').toUpperCase() === 'APPROVED';
+          document.getElementById('kyc-banner').style.display = kycApproved ? 'none' : 'block';
           if (kyc && kyc.selfieUrl) {
             state.user.selfieUrl = kyc.selfieUrl;
             const img = document.getElementById('sidebar-avatar-img');
@@ -1936,8 +1937,10 @@ footer a:hover { color: var(--g); }
           }
         } else if (kyc.status === 'PENDING') {
           pendingState.style.display = 'block';
-        } else if (kyc.status === 'APPROVED') {
+          document.getElementById('kyc-banner').style.display = 'block';
+        } else if (String(kyc.status || '').toUpperCase() === 'APPROVED') {
           approvedState.style.display = 'block';
+          document.getElementById('kyc-banner').style.display = 'none';
         } else if (kyc.status === 'REJECTED') {
           form.style.display = 'block';
           toast('Your previous KYC was rejected: ' + (kyc.rejectionReason || 'Please review your details and resubmit.') , 'error');
