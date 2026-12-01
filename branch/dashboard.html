@@ -3194,7 +3194,7 @@ footer a:hover { color: var(--g); }
           const canActivate = t.status === 'AWAITING_VERIFICATION' && Number(t.verifiedMembers || 0) === Number(t.memberCapacity || 0) && Number(t.memberCapacity || 0) > 0;
           const activationAction = canActivate ? '<button class="btn btn--primary btn--sm" data-activate-tenant="' + t.id + '">Activate Circle</button>' : '';
           const verificationLine = t.status === 'AWAITING_VERIFICATION'
-            ? '<div style="font-size:11px;color:var(--muted);margin-top:4px;">KYC approved: ' + Number(t.verifiedMembers || 0) + ' / ' + Number(t.memberCapacity || 0) + '</div>'
+            ? '<div style="font-size:11px;color:var(--muted);margin-top:4px;">Activation checks passed: ' + Number(t.verifiedMembers || 0) + ' / ' + Number(t.memberCapacity || 0) + '</div>'
             : '';
           return `
             <tr>
