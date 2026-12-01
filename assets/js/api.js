@@ -179,12 +179,6 @@
     if (body && !(body instanceof FormData)) {
       headers['Content-Type'] = 'application/json';
 
-      if (path.includes('/api/auth/login') && typeof body === 'object' && !body.branchSlug) {
-        const params = new URLSearchParams(window.location.search);
-        const branchSlug = params.get('branch');
-        if (branchSlug) body = Object.assign({}, body, { branchSlug });
-      }
-
       body = JSON.stringify(body);
     }
 
