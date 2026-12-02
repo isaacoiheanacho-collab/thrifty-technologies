@@ -1438,6 +1438,18 @@ footer a:hover { color: var(--g); }
         const intent = await api('/api/contributions/me/current');
         state.myIntent = intent;
 
+        if (intent && intent.state === 'WAITING_FOR_PAYOUT') {
+          content.style.display = 'none';
+          empty.style.display = 'block';
+          poolCard.style.display = 'none';
+          poolUnavailable.style.display = 'none';
+          const title = empty.querySelector('h3');
+          const message = empty.querySelector('p');
+          if (title) title.textContent = 'Your next cycle is waiting for payout completion';
+          if (message) message.textContent = 'Cycle ' + intent.blockedByCycle + ' contributions are complete. The payout to ' + (intent.recipientName || 'the scheduled recipient') + ' is still ' + String(intent.payoutStatus || 'PENDING').toLowerCase() + '. You do not need to make another contribution yet. Your next contribution reference and receipt upload will appear here after the payout is confirmed paid.';
+          return;
+        }
+
         if (!intent) {
           content.style.display = 'none';
           empty.style.display = 'block';
