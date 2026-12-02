@@ -718,36 +718,9 @@ footer a:hover { color: var(--g); }
           </div>
         </div>
 
-        <div class="card" style="margin-bottom:24px;" id="circle-financial-overview">
-          <div class="card__title">Circle Contribution Progress</div>
-          <p id="circle-progress-summary" style="color:var(--muted);font-size:13px;">Loading circle activity…</p>
-          <div class="table-wrap">
-            <table class="table" id="circle-contribution-progress-table">
-              <thead><tr><th>Position</th><th>Member</th><th>Contribution</th><th>Reference</th><th>Status</th><th>Date</th></tr></thead>
-              <tbody><tr><td colspan="6" style="text-align:center;padding:20px;color:var(--muted);">Loading…</td></tr></tbody>
-            </table>
-          </div>
-          <div class="card__title" style="margin-top:24px;">Circle Payout Order & Calculation</div>
-          <div class="table-wrap">
-            <table class="table" id="circle-payout-schedule-table">
-              <thead><tr><th>Position</th><th>Recipient</th><th>Gross Pool</th><th>TVC</th><th>Platform Fee</th><th>Net Payout</th><th>Status</th></tr></thead>
-              <tbody><tr><td colspan="7" style="text-align:center;padding:20px;color:var(--muted);">Loading…</td></tr></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="card" style="margin-bottom:24px;">
-          <div class="card__title">My Contribution History</div>
-          <div class="table-wrap">
-            <table class="table" id="saver-contribution-history-table">
-              <thead><tr><th>Circle</th><th>Tenure / Cycle</th><th>Reference</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead>
-              <tbody><tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted);">Loading contributions…</td></tr></tbody>
-            </table>
-          </div>
-        </div>
         <div class="table-wrap" style="margin-bottom: 32px;">
           <table class="table" id="ledger-table">
-            <thead><tr><th>Date</th><th>Pool</th><th>Member / Type</th><th>Reference</th><th>Amount</th></tr></thead>
+            <thead><tr><th>Date</th><th>Pool</th><th>Type</th><th>Reference</th><th>Amount</th></tr></thead>
             <tbody><tr><td colspan="5" style="text-align: center; padding: 40px; color: var(--muted);">Loading…</td></tr></tbody>
           </table>
         </div>
@@ -1624,15 +1597,24 @@ footer a:hover { color: var(--g); }
       }
     }
 
-    // ── LEDGER ───────────────────────────────────────────────
+    // ── LEDGER & RECEIPTS ──────────────────────────────────────
     let ledgerLoadedOnce = false;
     const ledgerState = { entries: [], receipts: [], cycle: '', reference: '' };
+
+    function ledgerCycleOf(item) {
+      if (item && Number(item.cycle)) return Number(item.cycle);
+      const ref = item && (item.reference || item.intentReference || item.payoutReference || item.paymentReference);
+      if (typeof ref !== 'string') return null;
+      const match = ref.match(/-P(\d+)(?:-|$)/i);
+      if (match) return Number(match[1]);
+      if (ref.length >= 13 && /^IN/i.test(ref)) return Number(ref.slice(-2)) || null;
+      return null;
+    }
 
     async function loadLedger() {
       const tbody = document.querySelector('#ledger-table tbody');
       const gallery = document.getElementById('receipts-gallery');
       const mathCard = document.getElementById('payout-math-card');
-
       if (!ledgerLoadedOnce) {
         tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:40px;color:var(--muted);">Loading…</td></tr>';
         gallery.innerHTML = '<p style="color:var(--muted);font-size:13px;">Loading…</p>';
@@ -1640,8 +1622,9 @@ footer a:hover { color: var(--g); }
       }
 
       try {
+        // Keep the original payout calculation panel, using the rebuilt tenant
+        // configuration and the actual fee snapshot on the payout intent.
         const tenantRes = await api('/api/tenants/me');
-
         if (tenantRes && tenantRes.payoutIntent && tenantRes.cycleComplete) {
           const p = tenantRes.payoutIntent;
           mathCard.style.display = 'block';
@@ -1653,243 +1636,155 @@ footer a:hover { color: var(--g); }
 
           document.getElementById('math-gross').textContent = penceToGbp(grossPence);
           const tvcGbp = tvcPence / 100;
-          const tvcSign = tvcGbp >= 0 ? '+' : '-';
-          document.getElementById('math-tvc').textContent = tvcSign + ' £' + Math.abs(tvcGbp).toFixed(2);
+          document.getElementById('math-tvc').textContent = (tvcGbp >= 0 ? '+' : '-') + ' £' + Math.abs(tvcGbp).toFixed(2);
           document.getElementById('math-tvc').style.color = tvcGbp >= 0 ? 'var(--g)' : '#e32626';
           document.getElementById('math-pot-tvc').textContent = penceToGbp(potAfterTvcPence);
           document.getElementById('math-fee').textContent = '- ' + penceToGbp(feePence);
           document.getElementById('math-fee-rate-label').textContent = (Number(p.platformFeeBps || 0) / 100).toFixed(2) + '% of pot after TVC';
           document.getElementById('math-net').textContent = penceToGbp(netPence);
 
-          const isMyTurn = tenantRes.payoutIntent.isMyTurn;
-          const recipientName = tenantRes.payoutIntent.recipientName;
-          const recipientSlot = tenantRes.payoutIntent.recipientSlot;
-          const T = recipientSlot;
+          const recipientName = p.recipientName || 'the recipient';
+          const recipientSlot = Number(p.recipientSlot || tenantRes.mySlot || 0);
+          const capacity = Number(tenantRes.tenant && tenantRes.tenant.memberCapacity || 0);
+          const contributionPence = Number(tenantRes.tenant && tenantRes.tenant.contributionAmountPence || 0);
+          const pivot = (capacity + 1) / 2;
+          const tvcSign = tvcGbp >= 0 ? '+' : '-';
+          const directionText = recipientSlot < pivot
+            ? '(' + recipientName + ' collects early, so the adjustment is subtracted)'
+            : recipientSlot > pivot
+              ? '(' + recipientName + ' collects late, so the adjustment is added)'
+              : '(At the midpoint, there is no adjustment)';
+          document.querySelector('#payout-math-card .card__title').textContent =
+            p.isMyTurn ? 'Your Cycle Payout Calculation' :
+            'Cycle ' + (tenantRes.tenant.currentCycle || recipientSlot) + ' Payout Calculation (For ' + recipientName + ', Slot ' + recipientSlot + ')';
 
-          const cardTitle = document.querySelector('#payout-math-card .card__title');
-          cardTitle.textContent = isMyTurn
-            ? "Your Cycle Payout Calculation"
-            : `Cycle ${tenantRes.tenant.currentCycle} Payout Calculation (For ${recipientName}, Slot ${recipientSlot})`;
-
-          const N = Number(tenantRes.tenant.memberCapacity); const M = Number(tenantRes.tenant.contributionAmountPence) / 100; const pivot = (N + 1) / 2;
-          const grossGbpNum = grossPence / 100;
-          const tvcGbpNum = tvcPence / 100;
-          let directionText = "";
-          if (T < pivot) directionText = `(${recipientName} collects early, so adjustment is subtracted)`;
-          else if (T > pivot) directionText = `(${recipientName} collects late, so adjustment is added)`;
-          else directionText = `(At the midpoint, no adjustment)`;
-
-          document.getElementById('math-calculation-strings').innerHTML = `
-            <div style="margin-bottom: 8px; font-size: 13px;">
-              <strong>Calculation for Cycle ${tenantRes.tenant.currentCycle} Recipient:</strong><br>
-              Gross pool = ${N} × £${M.toFixed(2)} = £${grossGbpNum.toFixed(2)}<br>
-              Pivot = (${N} + 1) / 2 = ${pivot}<br>
-              T = ${T} (${recipientName}'s collection position)<br>
-              <span style="color: var(--muted);">TVC adjustment = M × (T − Pivot) / (N − 1) = ${tvcGbpNum >= 0 ? '+' : '-'}£${Math.abs(tvcGbpNum).toFixed(2)}</span> ${directionText}<br>
-              <span style="color: var(--g); font-weight: 600;">Payout before platform fee = £${grossGbpNum.toFixed(2)} + (${tvcGbpNum >= 0 ? '+' : ''}£${tvcGbpNum.toFixed(2)}) = £${(potAfterTvcPence/100).toFixed(2)}</span>
-            </div>
-          `;
+          document.getElementById('math-calculation-strings').innerHTML =
+            '<div style="margin-bottom:8px;font-size:13px;">' +
+            '<strong>Calculation for Cycle ' + escapeHtml(tenantRes.tenant.currentCycle || recipientSlot) + ' Recipient:</strong><br>' +
+            'Gross pool = ' + capacity + ' × ' + penceToGbp(contributionPence) + ' = ' + penceToGbp(grossPence) + '<br>' +
+            'Pivot = (' + capacity + ' + 1) / 2 = ' + pivot + '<br>' +
+            'T = ' + recipientSlot + ' (' + escapeHtml(recipientName) + '’s collection position)<br>' +
+            '<span style="color:var(--muted);">TVC adjustment = M × (T − Pivot) / (N − 1) = ' + tvcSign + penceToGbp(Math.abs(tvcPence)) + '</span> ' + directionText + '<br>' +
+            '<span style="color:var(--g);font-weight:600;">Payout before platform fee = ' + penceToGbp(grossPence) + ' + (' + tvcSign + penceToGbp(Math.abs(tvcPence)) + ') = ' + penceToGbp(potAfterTvcPence) + '</span>' +
+            '</div>';
         } else {
           mathCard.style.display = 'none';
+          document.getElementById('math-calculation-strings').textContent = '';
         }
 
-        // Fetch both lists, stash in state, and populate the cycle dropdown
-        const entries = await api('/api/saver/ledger?limit=100');
-        const receipts = await api('/api/tenants/me/receipts');
-        const contributionHistory = await api('/api/saver/contributions?limit=100');
-        const circleOverview = await api('/api/saver/circle-overview');
-        renderCircleFinancialOverview(circleOverview);
+        // Shared tenant-wide financial transactions and receipts.
+        const [entries, receipts] = await Promise.all([
+          api('/api/saver/ledger?limit=100'),
+          api('/api/tenants/me/receipts')
+        ]);
+        ledgerState.entries = Array.isArray(entries) ? entries : [];
+        ledgerState.receipts = Array.isArray(receipts) ? receipts : [];
 
-        ledgerState.entries = entries;
-        ledgerState.receipts = receipts;
-
-        const contributionHistoryBody = document.querySelector('#saver-contribution-history-table tbody');
-        if (contributionHistoryBody) {
-          contributionHistoryBody.innerHTML = contributionHistory.length ? contributionHistory.map(c => {
-            const confirmed = c.status === 'RECONCILED' || c.status === 'RECEIVED';
-            const rejected = c.status === 'FAILED';
-            const badge = confirmed ? 'success' : rejected ? 'error' : 'warning';
-            return '<tr>' +
-              '<td><strong>' + escapeHtml(c.tenantName || 'Circle') + '</strong></td>' +
-              '<td>Tenure ' + escapeHtml(c.tenure) + ' / Cycle ' + escapeHtml(c.cycle) + '</td>' +
-              '<td><code>' + escapeHtml(c.reference) + '</code></td>' +
-              '<td>' + penceToGbp(c.amountPence) + '</td>' +
-              '<td><span class="badge badge--' + badge + '">' + escapeHtml(c.status) + '</span></td>' +
-              '<td>' + formatDate(c.createdAt) + '</td>' +
-            '</tr>';
-          }).join('') : '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted);">No contributions have been submitted yet.</td></tr>';
-        }
-
-        // Extract Cycle from the Reference (e.g. INdbe499040101 -> Cycle 1)
-        // Format: IN + tenantId(6) + slot(2) + tenure(2) + cycle(2)
-        const extractCycle = (ref) => {
-          if (ref && typeof ref === 'object' && Number(ref.cycle)) return Number(ref.cycle);
-          if (!ref || typeof ref !== 'string' || ref.length < 13) return null;
-          return parseInt(ref.slice(-2), 10);
-        };
-
-        // Populate Circle dropdown from whatever cycles actually appear in the references
         const cycleSelect = document.getElementById('ledger-cycle-filter');
-        if (cycleSelect.options.length === 1) {
-          const cycles = [...new Set([
-            ...entries.map(e => extractCycle(e)),
-            ...receipts.map(r => extractCycle(r) || extractCycle(r.intentReference || r.payoutReference))
-          ].filter(c => c != null))].sort((a, b) => a - b);
-
-          cycles.forEach(c => {
-            const opt = document.createElement('option');
-            opt.value = String(c);
-            opt.textContent = 'Circle ' + c;
-            cycleSelect.appendChild(opt);
-          });
-        }
-
+        const cycles = [...new Set([
+          ...ledgerState.entries.map(ledgerCycleOf),
+          ...ledgerState.receipts.map(ledgerCycleOf)
+        ].filter(c => c != null))].sort((a, b) => a - b);
+        const selectedCycle = ledgerState.cycle;
+        cycleSelect.innerHTML = '<option value="">All Circles</option>' +
+          cycles.map(c => '<option value="' + c + '">Circle ' + c + '</option>').join('');
+        cycleSelect.value = selectedCycle && cycles.includes(Number(selectedCycle)) ? selectedCycle : '';
+        ledgerState.cycle = cycleSelect.value;
         renderLedger();
       } catch (err) {
         if (err && err.code === 'NETWORK_ERROR') showNetworkBanner();
-        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:40px;color:#e32626;">' + escapeHtml(err && err.message ? err.message : 'Error') + '</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:40px;color:#e32626;">' +
+          escapeHtml(err && err.message ? err.message : 'Error loading ledger') + '</td></tr>';
         gallery.innerHTML = '<p style="color:#e32626;font-size:13px;">Failed to load receipts.</p>';
+        mathCard.style.display = 'none';
       } finally {
         ledgerLoadedOnce = true;
         lastLedgerLoadAt = Date.now();
       }
     }
 
-    function renderCircleFinancialOverview(overview) {
-      const data = overview || {};
-      const members = Array.isArray(data.members) ? data.members : [];
-      const payouts = Array.isArray(data.payouts) ? data.payouts : [];
-      const period = data.currentPeriod || {};
-      const paid = members.filter(m => m.status === 'PAID').length;
-      const total = members.length;
-      const summary = document.getElementById('circle-progress-summary');
-      const memberBody = document.querySelector('#circle-contribution-progress-table tbody');
-      const payoutBody = document.querySelector('#circle-payout-schedule-table tbody');
-      if (summary) summary.textContent = (data.tenant && data.tenant.configurationName ? data.tenant.configurationName + ' · ' : '') +
-        (period.period_number ? 'Cycle ' + period.period_number + ' · ' : '') +
-        paid + ' of ' + total + ' members paid' +
-        (data.tenant && data.tenant.contributionAmountPence ? ' · ' + penceToGbp(data.tenant.contributionAmountPence) + ' per member' : '');
-      if (memberBody) memberBody.innerHTML = members.length ? members.map(m => {
-        const state = String(m.status || 'OUTSTANDING');
-        const cls = state === 'PAID' ? 'success' : state === 'FAILED' ? 'error' : 'warning';
-        return '<tr><td>' + escapeHtml(m.position) + '</td><td><strong>' + escapeHtml(m.fullName || 'Member') + '</strong></td>' +
-          '<td>' + (m.amountPence != null ? penceToGbp(m.amountPence) : '—') + '</td>' +
-          '<td><code>' + escapeHtml(m.reference || '—') + '</code></td>' +
-          '<td><span class="badge badge--' + cls + '">' + escapeHtml(state) + '</span></td>' +
-          '<td>' + (m.createdAt ? formatDate(m.createdAt) : '—') + '</td></tr>';
-      }).join('') : '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--muted);">No registered members found for this circle.</td></tr>';
-      if (payoutBody) {
-        const byPosition = new Map(payouts.map(p => [Number(p.collection_position), p]));
-        const capacity = Number(data.tenant && data.tenant.capacity || members.length || 0);
-        const rows = [];
-        for (let position = 1; position <= capacity; position++) {
-          const p = byPosition.get(position);
-          const recipient = p ? p.recipientName : (members.find(m => Number(m.position) === position) || {}).fullName;
-          const status = p ? (p.paymentStatus === 'paid' || p.state === 'PAID' ? 'PAID' : String(p.state || 'PENDING')) : 'AWAITING COLLECTION';
-          rows.push('<tr><td>' + position + '</td><td>' + escapeHtml(recipient || 'Position ' + position) + '</td>' +
-            '<td>' + (p ? penceToGbp(p.grossPence) : '—') + '</td>' +
-            '<td>' + (p ? (Number(p.tvcAdjustmentPence) < 0 ? '- ' : '+ ') + penceToGbp(Math.abs(Number(p.tvcAdjustmentPence))) : '—') + '</td>' +
-            '<td>' + (p ? penceToGbp(p.platformFeePence) + ' (' + (Number(p.platformFeeBps) / 100).toFixed(2) + '%)' : '—') + '</td>' +
-            '<td>' + (p ? penceToGbp(p.netPayoutPence) : '—') + '</td>' +
-            '<td><span class="badge badge--' + (status === 'PAID' ? 'success' : 'warning') + '">' + escapeHtml(status) + '</span></td></tr>');
-        }
-        payoutBody.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="7" style="text-align:center;padding:20px;color:var(--muted);">No payout positions available.</td></tr>';
-      }
-    }
-
     function renderLedger() {
       const tbody = document.querySelector('#ledger-table tbody');
       const gallery = document.getElementById('receipts-gallery');
-
       const cycleFilter = ledgerState.cycle;
       const refFilter = ledgerState.reference.trim().toLowerCase();
 
-      // Helper to extract cycle from reference string
-      const extractCycle = (ref) => {
-        if (ref && typeof ref === 'object' && Number(ref.cycle)) return Number(ref.cycle);
-        if (!ref || typeof ref !== 'string' || ref.length < 13) return null;
-        return parseInt(ref.slice(-2), 10);
-      };
-
-      // Filter entries
       const filteredEntries = ledgerState.entries.filter(e => {
-        if (cycleFilter && String(extractCycle(e)) !== String(cycleFilter)) return false;
-        if (refFilter && !(e.reference || '').toLowerCase().includes(refFilter)) return false;
-        return true;
+        if (cycleFilter && String(ledgerCycleOf(e)) !== String(cycleFilter)) return false;
+        const haystack = [e.reference, e.paymentReference, e.bankTransactionReference, e.transactionType]
+          .filter(Boolean).join(' ').toLowerCase();
+        return !refFilter || haystack.includes(refFilter);
       });
 
       if (!filteredEntries.length) {
         tbody.innerHTML = '<tr><td colspan="5"><div class="empty"><h3>No matching entries</h3><p>Try clearing the filters.</p></div></td></tr>';
       } else {
-        tbody.innerHTML = filteredEntries.map(function (e) {
+        tbody.innerHTML = filteredEntries.map(e => {
           const isCredit = e.entryType === 'CREDIT';
           const badge = isCredit ? 'success' : 'warning';
-          const isTvc = e.accountType === 'TVC';
+          const transactionType = String(e.transactionType || '').toLowerCase();
+          const isTvc = e.accountType === 'TVC' || String(e.poolType || '').toUpperCase() === 'TVC' ||
+            transactionType.includes('tvc') || transactionType.includes('time_value');
           const poolLabel = isTvc
-            ? '<span style="color: var(--g); font-weight: 600;">TVC Pool</span>'
+            ? '<span style="color:var(--g);font-weight:600;">TVC Pool</span>'
             : 'Main Pool';
-          let description = e.description || '';
-          if (isTvc) {
+          let description = String(e.description || '');
+          if (isTvc && !description) {
             description = isCredit
               ? 'Time-Value Contribution (Early Collector)'
               : 'Time-Value Contribution (Late Collector)';
           }
+          const typeLabel = isCredit ? 'CREDIT' : 'DEBIT';
           return '<tr>' +
             '<td>' + formatDateShort(e.createdAt) + '</td>' +
             '<td>' + poolLabel + '</td>' +
-            '<td><span class="badge badge--' + badge + '">' + e.entryType + '</span>' +
-              '<div style="font-size:11px;color:var(--muted);margin-top:4px;">' + escapeHtml(String(e.transactionType || 'financial entry').replace(/_/g, ' ')) + '</div>' +
-              (e.memberName ? '<div style="font-size:11px;color:var(--muted);margin-top:2px;">' + escapeHtml(e.memberName) + '</div>' : '') + '</td>' +
-            '<td><code>' + escapeHtml(e.reference) + '</code>' +
-              (isTvc ? '<div style="font-size: 11px; color: var(--muted); margin-top: 4px;">' + description + '</div>' : '') +
+            '<td><span class="badge badge--' + badge + '">' + typeLabel + '</span>' +
+              (e.memberName ? '<div style="font-size:11px;color:var(--muted);margin-top:4px;">' + escapeHtml(e.memberName) + '</div>' : '') +
             '</td>' +
-            '<td style="color: ' + (isCredit ? 'var(--g)' : '#e32626') + '; font-weight: 600;">' + (isCredit ? '+' : '-') + ' ' + penceToGbp(e.amountPence) + '</td>' +
+            '<td><code>' + escapeHtml(e.reference || '—') + '</code>' +
+              (description ? '<div style="font-size:11px;color:var(--muted);margin-top:4px;">' + escapeHtml(description) + '</div>' : '') +
+            '</td>' +
+            '<td style="color:' + (isCredit ? 'var(--g)' : '#e32626') + ';font-weight:600;">' +
+              (isCredit ? '+' : '−') + ' ' + penceToGbp(e.amountPence) + '</td>' +
           '</tr>';
         }).join('');
       }
 
-      // Filter receipts
       const filteredReceipts = ledgerState.receipts.filter(r => {
-        const receiptCycle = extractCycle(r) || extractCycle(r.intentReference || r.payoutReference);
-        if (cycleFilter && String(receiptCycle) !== String(cycleFilter)) return false;
-        if (refFilter) {
-          const haystack = [
-            r.intentReference,
-            r.payoutReference,
-            r.claimedReference,
-          ].filter(Boolean).map(s => s.toLowerCase());
-          if (!haystack.some(s => s.includes(refFilter))) return false;
-        }
-        return true;
+        if (cycleFilter && String(ledgerCycleOf(r)) !== String(cycleFilter)) return false;
+        if (!refFilter) return true;
+        const haystack = [r.intentReference, r.payoutReference, r.claimedReference,
+          r.reference, r.contribution_reference, r.paymentReference].filter(Boolean).join(' ').toLowerCase();
+        return haystack.includes(refFilter);
       });
 
       if (!filteredReceipts.length) {
         gallery.innerHTML = '<p style="color:var(--muted);font-size:13px;">No matching receipts.</p>';
       } else {
-        gallery.innerHTML = filteredReceipts.map(function (r) {
-          let label = 'Contribution';
-          let refCode = r.intentReference || '';
-          if (r.purpose === 'PAYOUT') { label = 'Payout Receipt'; refCode = r.payoutReference || ''; }
-          else if (r.purpose === 'PLATFORM_FEE') { label = 'Platform Fee Receipt'; refCode = ''; }
-
-          return '<div style="border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #fff;">' +
-            '<a href="' + escapeHtml(r.objectUrl) + '" target="_blank" rel="noopener">' +
-              '<img src="' + escapeHtml(r.objectUrl) + '" alt="Receipt" style="width: 100%; height: 120px; object-fit: cover;" />' +
+        gallery.innerHTML = filteredReceipts.map(r => {
+          const purpose = String(r.purpose || 'CONTRIBUTION').toUpperCase();
+          const label = purpose === 'PAYOUT' ? 'Payout Receipt' :
+            purpose === 'PLATFORM_FEE' ? 'Platform Fee Receipt' : 'Contribution Receipt';
+          const refCode = purpose === 'PAYOUT'
+            ? (r.payoutReference || r.reference || '')
+            : (r.intentReference || r.reference || r.contribution_reference || '');
+          const objectUrl = r.objectUrl || r.url || '';
+          if (!objectUrl) return '';
+          return '<div style="border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--surface,#fff);">' +
+            '<a href="' + escapeHtml(objectUrl) + '" target="_blank" rel="noopener noreferrer">' +
+              '<img src="' + escapeHtml(objectUrl) + '" alt="' + escapeHtml(label) + '" loading="lazy" style="width:100%;height:140px;object-fit:cover;" />' +
             '</a>' +
-            '<div style="padding: 8px; text-align: center; border-top: 1px solid var(--line);">' +
-              '<div style="font-size: 11px; font-weight: 700; color: ' + (r.purpose === 'PAYOUT' ? 'var(--g)' : 'var(--ink)') + '; text-transform: uppercase;">' + label + '</div>' +
-              (refCode ? '<div style="font-size: 10px; color: var(--muted); margin-top: 2px; font-family: monospace;">' + escapeHtml(refCode) + '</div>' : '') +
-              '<div style="font-size: 10px; color: var(--muted); margin-top: 2px;">By: ' + escapeHtml(r.uploadedByName || 'Member') + '</div>' +
+            '<div style="padding:9px;text-align:center;border-top:1px solid var(--line);">' +
+              '<div style="font-size:11px;font-weight:700;color:' + (purpose === 'PAYOUT' ? 'var(--g)' : 'var(--ink)') + ';text-transform:uppercase;">' + label + '</div>' +
+              (refCode ? '<div style="font-size:10px;color:var(--muted);margin-top:3px;font-family:monospace;overflow-wrap:anywhere;">' + escapeHtml(refCode) + '</div>' : '') +
+              '<div style="font-size:10px;color:var(--muted);margin-top:3px;">By: ' + escapeHtml(r.uploadedByName || r.uploaded_by_name || 'Member') + '</div>' +
             '</div>' +
           '</div>';
-        }).join('');
+        }).join('') || '<p style="color:var(--muted);font-size:13px;">No matching receipts.</p>';
       }
 
-      // Show/hide the "Clear" button
       const clearBtn = document.getElementById('ledger-clear-filters');
-      if (clearBtn) {
-        clearBtn.style.display = (cycleFilter || refFilter) ? 'inline-flex' : 'none';
-      }
+      if (clearBtn) clearBtn.style.display = (cycleFilter || refFilter) ? 'inline-flex' : 'none';
     }
 
     document.getElementById('ledger-cycle-filter').addEventListener('change', function () {
@@ -1900,9 +1795,9 @@ footer a:hover { color: var(--g); }
     let ledgerRefTimeout;
     document.getElementById('ledger-reference-filter').addEventListener('input', function () {
       clearTimeout(ledgerRefTimeout);
-      const val = this.value;
+      const value = this.value;
       ledgerRefTimeout = setTimeout(function () {
-        ledgerState.reference = val;
+        ledgerState.reference = value;
         renderLedger();
       }, 200);
     });
