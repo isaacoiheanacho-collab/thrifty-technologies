@@ -1838,7 +1838,8 @@ footer a:hover { color: var(--g); }
             '<td>' + formatDateShort(e.createdAt) + '</td>' +
             '<td>' + poolLabel + '</td>' +
             '<td><span class="badge badge--' + badge + '">' + e.entryType + '</span>' +
-              (e.memberName ? '<div style="font-size:11px;color:var(--muted);margin-top:4px;">' + escapeHtml(e.memberName) + '</div>' : '') + '</td>' +
+              '<div style="font-size:11px;color:var(--muted);margin-top:4px;">' + escapeHtml(String(e.transactionType || 'financial entry').replace(/_/g, ' ')) + '</div>' +
+              (e.memberName ? '<div style="font-size:11px;color:var(--muted);margin-top:2px;">' + escapeHtml(e.memberName) + '</div>' : '') + '</td>' +
             '<td><code>' + escapeHtml(e.reference) + '</code>' +
               (isTvc ? '<div style="font-size: 11px; color: var(--muted); margin-top: 4px;">' + description + '</div>' : '') +
             '</td>' +
