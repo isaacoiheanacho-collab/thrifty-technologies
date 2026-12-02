@@ -1676,9 +1676,9 @@ footer a:hover { color: var(--g); }
         }
 
         // Fetch both lists, stash in state, and populate the cycle dropdown
-        const entries = await api('/api/saver/ledger?limit=200');
+        const entries = await api('/api/saver/ledger?limit=100');
         const receipts = await api('/api/tenants/me/receipts');
-        const contributionHistory = await api('/api/saver/contributions?limit=200');
+        const contributionHistory = await api('/api/saver/contributions?limit=100');
 
         ledgerState.entries = entries;
         ledgerState.receipts = receipts;
