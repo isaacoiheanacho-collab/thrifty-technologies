@@ -718,6 +718,24 @@ footer a:hover { color: var(--g); }
           </div>
         </div>
 
+        <div class="card" style="margin-bottom:24px;" id="circle-financial-overview">
+          <div class="card__title">Circle Contribution Progress</div>
+          <p id="circle-progress-summary" style="color:var(--muted);font-size:13px;">Loading circle activity…</p>
+          <div class="table-wrap">
+            <table class="table" id="circle-contribution-progress-table">
+              <thead><tr><th>Position</th><th>Member</th><th>Contribution</th><th>Reference</th><th>Status</th><th>Date</th></tr></thead>
+              <tbody><tr><td colspan="6" style="text-align:center;padding:20px;color:var(--muted);">Loading…</td></tr></tbody>
+            </table>
+          </div>
+          <div class="card__title" style="margin-top:24px;">Circle Payout Order & Calculation</div>
+          <div class="table-wrap">
+            <table class="table" id="circle-payout-schedule-table">
+              <thead><tr><th>Position</th><th>Recipient</th><th>Gross Pool</th><th>TVC</th><th>Platform Fee</th><th>Net Payout</th><th>Status</th></tr></thead>
+              <tbody><tr><td colspan="7" style="text-align:center;padding:20px;color:var(--muted);">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
         <div class="card" style="margin-bottom:24px;">
           <div class="card__title">My Contribution History</div>
           <div class="table-wrap">
@@ -729,7 +747,7 @@ footer a:hover { color: var(--g); }
         </div>
         <div class="table-wrap" style="margin-bottom: 32px;">
           <table class="table" id="ledger-table">
-            <thead><tr><th>Date</th><th>Pool</th><th>Type</th><th>Reference</th><th>Amount</th></tr></thead>
+            <thead><tr><th>Date</th><th>Pool</th><th>Member / Type</th><th>Reference</th><th>Amount</th></tr></thead>
             <tbody><tr><td colspan="5" style="text-align: center; padding: 40px; color: var(--muted);">Loading…</td></tr></tbody>
           </table>
         </div>
@@ -1679,6 +1697,8 @@ footer a:hover { color: var(--g); }
         const entries = await api('/api/saver/ledger?limit=100');
         const receipts = await api('/api/tenants/me/receipts');
         const contributionHistory = await api('/api/saver/contributions?limit=100');
+        const circleOverview = await api('/api/saver/circle-overview');
+        renderCircleFinancialOverview(circleOverview);
 
         ledgerState.entries = entries;
         ledgerState.receipts = receipts;
@@ -1735,6 +1755,48 @@ footer a:hover { color: var(--g); }
       }
     }
 
+    function renderCircleFinancialOverview(overview) {
+      const data = overview || {};
+      const members = Array.isArray(data.members) ? data.members : [];
+      const payouts = Array.isArray(data.payouts) ? data.payouts : [];
+      const period = data.currentPeriod || {};
+      const paid = members.filter(m => m.status === 'PAID').length;
+      const total = members.length;
+      const summary = document.getElementById('circle-progress-summary');
+      const memberBody = document.querySelector('#circle-contribution-progress-table tbody');
+      const payoutBody = document.querySelector('#circle-payout-schedule-table tbody');
+      if (summary) summary.textContent = (data.tenant && data.tenant.configurationName ? data.tenant.configurationName + ' · ' : '') +
+        (period.period_number ? 'Cycle ' + period.period_number + ' · ' : '') +
+        paid + ' of ' + total + ' members paid' +
+        (data.tenant && data.tenant.contributionAmountPence ? ' · ' + penceToGbp(data.tenant.contributionAmountPence) + ' per member' : '');
+      if (memberBody) memberBody.innerHTML = members.length ? members.map(m => {
+        const state = String(m.status || 'OUTSTANDING');
+        const cls = state === 'PAID' ? 'success' : state === 'FAILED' ? 'error' : 'warning';
+        return '<tr><td>' + escapeHtml(m.position) + '</td><td><strong>' + escapeHtml(m.fullName || 'Member') + '</strong></td>' +
+          '<td>' + (m.amountPence != null ? penceToGbp(m.amountPence) : '—') + '</td>' +
+          '<td><code>' + escapeHtml(m.reference || '—') + '</code></td>' +
+          '<td><span class="badge badge--' + cls + '">' + escapeHtml(state) + '</span></td>' +
+          '<td>' + (m.createdAt ? formatDate(m.createdAt) : '—') + '</td></tr>';
+      }).join('') : '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--muted);">No registered members found for this circle.</td></tr>';
+      if (payoutBody) {
+        const byPosition = new Map(payouts.map(p => [Number(p.collection_position), p]));
+        const capacity = Number(data.tenant && data.tenant.capacity || members.length || 0);
+        const rows = [];
+        for (let position = 1; position <= capacity; position++) {
+          const p = byPosition.get(position);
+          const recipient = p ? p.recipientName : (members.find(m => Number(m.position) === position) || {}).fullName;
+          const status = p ? (p.paymentStatus === 'paid' || p.state === 'PAID' ? 'PAID' : String(p.state || 'PENDING')) : 'AWAITING COLLECTION';
+          rows.push('<tr><td>' + position + '</td><td>' + escapeHtml(recipient || 'Position ' + position) + '</td>' +
+            '<td>' + (p ? penceToGbp(p.grossPence) : '—') + '</td>' +
+            '<td>' + (p ? (Number(p.tvcAdjustmentPence) < 0 ? '- ' : '+ ') + penceToGbp(Math.abs(Number(p.tvcAdjustmentPence))) : '—') + '</td>' +
+            '<td>' + (p ? penceToGbp(p.platformFeePence) + ' (' + (Number(p.platformFeeBps) / 100).toFixed(2) + '%)' : '—') + '</td>' +
+            '<td>' + (p ? penceToGbp(p.netPayoutPence) : '—') + '</td>' +
+            '<td><span class="badge badge--' + (status === 'PAID' ? 'success' : 'warning') + '">' + escapeHtml(status) + '</span></td></tr>');
+        }
+        payoutBody.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="7" style="text-align:center;padding:20px;color:var(--muted);">No payout positions available.</td></tr>';
+      }
+    }
+
     function renderLedger() {
       const tbody = document.querySelector('#ledger-table tbody');
       const gallery = document.getElementById('receipts-gallery');
@@ -1775,7 +1837,8 @@ footer a:hover { color: var(--g); }
           return '<tr>' +
             '<td>' + formatDateShort(e.createdAt) + '</td>' +
             '<td>' + poolLabel + '</td>' +
-            '<td><span class="badge badge--' + badge + '">' + e.entryType + '</span></td>' +
+            '<td><span class="badge badge--' + badge + '">' + e.entryType + '</span>' +
+              (e.memberName ? '<div style="font-size:11px;color:var(--muted);margin-top:4px;">' + escapeHtml(e.memberName) + '</div>' : '') + '</td>' +
             '<td><code>' + escapeHtml(e.reference) + '</code>' +
               (isTvc ? '<div style="font-size: 11px; color: var(--muted); margin-top: 4px;">' + description + '</div>' : '') +
             '</td>' +
