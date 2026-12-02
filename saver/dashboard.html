@@ -1486,16 +1486,22 @@ footer a:hover { color: var(--g); }
         if (intent.state === 'CONFIRMED' || intent.state === 'LATE') {
           btn.disabled = true; btn.textContent = 'Contribution Confirmed'; fileInput.disabled = true;
           if (formNote) formNote.textContent = 'Your contribution has been confirmed. Thank you.';
-        } else if (intent.hasReceipt) {
+        } else if (intent.state === 'REJECTED' || intent.receiptStatus === 'REJECTED') {
+          // Rejection closes the previous submission. The same open intent can
+          // now accept a replacement receipt; it is not a new contribution.
+          btn.disabled = false;
+          fileInput.disabled = false;
+          btn.textContent = 'Upload Replacement Receipt';
+          if (formNote) formNote.textContent = 'Your previous receipt was rejected. ' +
+            (intent.receiptRejectionReason || 'Please review the details and upload a replacement receipt.');
+        } else if (intent.hasReceipt && intent.receiptStatus === 'PENDING') {
           btn.disabled = true; btn.textContent = 'Receipt Awaiting Approval'; fileInput.disabled = true;
           if (formNote) formNote.textContent = 'Your receipt has been submitted. Your Branch Admin will verify it shortly.';
         } else {
           btn.disabled = false;
           fileInput.disabled = false;
-          btn.textContent = intent.receiptStatus === 'REJECTED' ? 'Upload Replacement Receipt' : 'Upload Receipt';
-          if (formNote) formNote.textContent = intent.receiptStatus === 'REJECTED'
-            ? 'Your previous receipt was rejected. ' + (intent.receiptRejectionReason || 'Please review the details and upload a replacement receipt.')
-            : '';
+          btn.textContent = 'Upload Receipt';
+          if (formNote) formNote.textContent = '';
         }
       } catch (err) {
         content.style.display = 'none';
