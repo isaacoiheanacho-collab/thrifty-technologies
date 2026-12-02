@@ -598,9 +598,14 @@ footer a:hover { color: var(--g); }
                   <span class="form-hint">Set by the intent.</span>
                 </div>
                 <div class="form-row">
-                  <label class="form-label" for="rec-reference">Reference on transfer</label>
+                  <label class="form-label" for="rec-reference">ROSCA payment reference</label>
                   <input class="form-input" type="text" id="rec-reference" readonly />
-                  <span class="form-hint">Set by the intent.</span>
+                  <span class="form-hint">Use this exact reference when making your bank transfer.</span>
+                </div>
+                <div class="form-row">
+                  <label class="form-label" for="rec-bank-reference">Bank transaction reference (optional)</label>
+                  <input class="form-input" type="text" id="rec-bank-reference" maxlength="160" autocomplete="off" placeholder="Enter the transaction ID shown by your bank" />
+                  <span class="form-hint">Enter the separate transaction ID from your bank receipt, if one is provided. Do not repeat the ROSCA payment reference.</span>
                 </div>
                 <div class="form-row">
                   <label class="form-label" for="rec-name">Your name on the transfer</label>
@@ -1531,7 +1536,7 @@ footer a:hover { color: var(--g); }
         const fd = new FormData();
         fd.append('intentId', state.myIntent.id);
         fd.append('claimedAmount', document.getElementById('rec-amount').value);
-        fd.append('claimedReference', document.getElementById('rec-reference').value);
+        fd.append('bankTransactionReference', document.getElementById('rec-bank-reference').value.trim());
         fd.append('claimedSenderName', document.getElementById('rec-name').value);
         fd.append('receipt', fileInput.files[0]);
 
